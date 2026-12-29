@@ -1,0 +1,32 @@
+dsh-archive-compression
+Copyright 2026 dsh-archive-compression contributors
+
+This product includes design references to @michengai/dsh-archive-manager (Apache-2.0) and uses APIs of DeepSeek Harness (MIT). No source code from these projects is copied.
+
+Reference projects and licenses
+===============================
+
+- dsh-archive-manager (@michengai/dsh-archive-manager 1.12.2) — Apache License 2.0
+  Design reference only: build pipeline precedent, settings/routes patterns, frame rewriting
+  precedent, protection list and 24-hour cooldown precedent, test harness pattern.
+  No source code was copied.
+
+- DeepSeek Harness (@deepseek-ai/dsh 0.4.0-rc.1) — MIT License
+  API and documentation reference: service contracts, session/format rules, slot, route and
+  LLM API documentation. No source code was copied into this plugin.
+
+- dsh-context 0.101.1 — Apache License 2.0
+  Research reference only. No source code was copied.
+
+- billion-context 0.1.219 — MIT License
+  Research reference only. No source code was copied.
+
+- dsh-better-sidebar 0.37.0 — MIT License
+  Research reference only. No source code was copied.
+
+- dshmarket 1.89.1 — MIT License
+  Research reference only. No source code was copied.
+
+- commit-fusion skill — no separate license file was declared
+  Idea reference only for time-decayed bucketing (day/week/month/quarter/year and bucket-start
+  semantics). No code or text was copied.

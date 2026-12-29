@@ -1,0 +1,4 @@
+- insert:
+    - id: archive-compression
+      name: dsh-archive-compression
+      config: {}

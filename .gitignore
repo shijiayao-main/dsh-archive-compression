@@ -1,0 +1,9 @@
+node_modules/
+pnpm-store/
+*.tgz
+.dsh-archive-compression-build-*
+.swarm/
+.expert-team/
+.scratch/
+*.log
+.DS_Store
