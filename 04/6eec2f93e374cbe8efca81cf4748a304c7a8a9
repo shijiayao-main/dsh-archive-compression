@@ -1,0 +1,96 @@
+docs/zh-CN/ai-digest.md
+  h_7dc1bf3887130d 1-27
+docs/en/development.md
+  h_7dc1bf3887130d 1-36
+docs/zh-CN/auto-archive.md
+  h_7dc1bf3887130d 1-29
+docs/DETAIL.zh.md
+  h_7dc1bf3887130d 1-31
+docs/zh-CN/development.md
+  h_7dc1bf3887130d 1-36
+docs/zh-CN/install.md
+  h_7dc1bf3887130d 1-46
+src/client-i18n.ts
+  h_7dc1bf3887130d 1-851
+docs/zh-CN/reference.md
+  h_7dc1bf3887130d 1-58
+scripts/check-package.mjs
+  h_7dc1bf3887130d 26,30,51,54-56,62-78
+README.ja.md
+  h_7dc1bf3887130d 1-102
+docs/zh-CN/usage.md
+  h_7dc1bf3887130d 1-74
+lib/client.js
+  h_7dc1bf3887130d 6,124-214
+package.json
+  h_7dc1bf3887130d 3,27-28
+docs/zh-CN/appendix-a.md
+  h_7dc1bf3887130d 1-15
+docs/zh-CN/verification.md
+  h_7dc1bf3887130d 1-38
+docs/zh-CN/compression.md
+  h_7dc1bf3887130d 1-58
+locale/zh.json
+  h_7dc1bf3887130d 4-5
+docs/DETAIL.ja.md
+  h_7dc1bf3887130d 1-31
+locale/en.json
+  h_7dc1bf3887130d 4-5
+docs/en/limits.md
+  h_7dc1bf3887130d 1-46
+locale/ja.json
+  h_7dc1bf3887130d 1-7
+docs/en/appendix-a.md
+  h_7dc1bf3887130d 1-15
+docs/zh-CN/limits.md
+  h_7dc1bf3887130d 1-46
+src/client.tsx
+  h_7dc1bf3887130d 5,14,44-55,65,68-70,73-75,78-81,83-87,89-93,95-102,189,194,211,213,217,221,225-230,233-237,243-323,333,343-460,465,471,474,476,541,545,560,563,565,578,594,597,602-606,613,617,619,661-662,667-673,683,686,695,699-701,704-714,716,718,727,791,795-796,798,801,804,811,829,832,845,862,867-876,879,887-889,894-898,901,907,927-928,932-935,940,944-948,973-980,986,989,993,995-997,1000-1017,1033,1036,1054,1057,1072-1089,1124-1238,1240-1320,1322-1337,1339-1419,1422-1426,1435-1441,1446,1450,1525-1527,1529,1532,1544,1550-1558,1560,1564-1575,1579-1581,1586,1590-1591,1594-1624,1628-1635,1639,1641,1646,1673,1676,1695,1698,1710,1759,1774-1776,1779,1788,1807,1818,1821,1826,1831,1836,1841,1851-1852,2021-2110,2150-2151,2172-2242,2250,2260-2265,2284,2287-2306,2308-2399,2521-2522,2529
+src/client-logic.ts
+  h_7dc1bf3887130d 21,36,38-43,46,48-63,66-67,69-71,75-76,78-80,412-418,421-422,502-527,549-554,697-701,705-709,718,768,789-790,794,800,811-815,820-824,828,856,860,863,881-882,891,899,926,934,950-951,963,970,984-990,995,1005,1018,1022-1023,1030,1041,1044,1052
+test/build.test.mjs
+  h_7dc1bf3887130d 38,50-51,83,96-126
+docs/en/auto-archive.md
+  h_7dc1bf3887130d 1-29
+docs/zh-CN/recovery.md
+  h_7dc1bf3887130d 1-37
+README.md
+  h_7dc1bf3887130d 3,5,7,9,11,13-16,18,20,22-25,27,29,31-34,36,38-45,47-50,52,54-55,57,59,61,63,65-70,72,74,76,78-91,100-102
+docs/en/recovery.md
+  h_7dc1bf3887130d 1-37
+test/client.test.mjs
+  h_7dc1bf3887130d 185,188,226-233,236-238,248-260,296-408
+docs/en/verification.md
+  h_7dc1bf3887130d 1-38
+docs/zh-CN/privacy.md
+  h_7dc1bf3887130d 1-14
+docs/en/reference.md
+  h_7dc1bf3887130d 1-58
+docs/en/install.md
+  h_7dc1bf3887130d 1-46
+docs/en/privacy.md
+  h_7dc1bf3887130d 1-14
+docs/DETAIL.md
+  h_7dc1bf3887130d 1-31
+docs/en/compression.md
+  h_7dc1bf3887130d 1-58
+docs/en/ai-digest.md
+  h_7dc1bf3887130d 1-27
+docs/en/usage.md
+  h_7dc1bf3887130d 1-74
+README.zh-CN.md
+  h_7dc1bf3887130d 1-102
+screenshots.json
+  h_7dc1bf3887130d 4-5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "046eec2f93e374cbe8efca81cf4748a304c7a8a9",
+  "prompts": {},
+  "humans": {
+    "h_7dc1bf3887130d": {
+      "author": "shijiayao <32740499+shijiayao-main@users.noreply.github.com>"
+    }
+  }
+}
