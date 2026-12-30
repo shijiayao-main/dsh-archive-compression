@@ -98,15 +98,48 @@ function detailFixture(overrides = {}) {
   };
 }
 
+/** Page-level state fixture (the shape ArchiveCompressionView receives from the controller). */
+function pageState(overrides = {}) {
+  return {
+    phase: "ready",
+    error: null,
+    status: statusFixture({
+      totals: {
+        archivedSessions: 1, originalFileBytes: 2048, currentFileBytes: 1024, savedFileBytes: 1024, savedPct: 50,
+        losslessSavedBytes: 0, digestSavedBytes: 1024, backupBytes: 0, backupFiles: 0,
+      },
+      sessions: [sessionRow({ sessionId: "sess-aaaa1111", lastProcessedAt: NOW })],
+    }),
+    scan: null,
+    selected: new Set(),
+    scanning: false,
+    refreshing: false,
+    starting: false,
+    digestLoading: null,
+    restoring: null,
+    redigesting: null,
+    confirmOpen: false,
+    digest: null,
+    digestError: null,
+    polling: false,
+    saving: false,
+    settingsError: null,
+    notice: null,
+    sweeping: false,
+    ...overrides,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Bundle / registration
 // ---------------------------------------------------------------------------
 
-test("lib/client.js: ModuleLoader wrapper id, factory, only react external requires, no DSH client runtime import", () => {
+test("lib/client.js: ModuleLoader wrapper id, factory, only host module-table requires, no DSH client runtime import", () => {
   assert.equal(bundle.definition.id, "dsh-archive-compression");
   assert.equal(typeof bundle.definition.factory, "function");
   assert.ok(bundle.source.includes("__ModuleLoader__"));
   assert.deepEqual(bundle.requested.filter((spec) => spec.startsWith("@deepseek-ai/")), []);
+  assert.deepEqual([...new Set(bundle.requested)].sort(), ["react", "react-dom", "react/jsx-runtime"]);
   assert.ok(!bundle.source.includes("@deepseek-ai/dsh-client-"));
   assert.ok(!bundle.source.includes("require(\"@deepseek-ai/"));
   assert.deepEqual(bundle.exports.inject, ["slots", "locale", "configForms"]);
@@ -274,8 +307,9 @@ test("OverviewCards/HeaderView: zero bytes -> 0 B / 0%, header totals subtitle",
   const header = render(C.HeaderView, { status: statusFixture({ totals: { ...statusFixture().totals, archivedSessions: 3, currentFileBytes: 2048 } }) });
   assert.ok(header.includes("归档压缩"));
   assert.ok(header.includes("已归档 3 个会话 · 当前占用 2 KB"));
-  assert.ok(header.includes("v0.2.0"), "header shows the injected plugin version");
-  assert.match(header, /data-plugin-version="0\.2\.0"/);
+  const manifestVersion = JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8")).version;
+  assert.ok(header.includes(`v${manifestVersion}`), "header shows the injected plugin version");
+  assert.ok(header.includes(`data-plugin-version="${manifestVersion}"`));
 });
 
 test("EmptyState / ErrorState: exact Chinese literals", () => {
@@ -603,6 +637,55 @@ test("DetailsBlock: digest and restore actions show loading and block repeated c
   assert.ok(restoring.includes("恢复中…"));
   assert.match(restoring, /data-action="restore-backup"[^>]*disabled/);
   assert.match(restoring, /data-spinner="true"/);
+});
+
+test("DigestOverlay: fixed full-screen layer with mask, modal semantics and digest content", () => {
+  const html = renderToStaticMarkup(h(C.DigestOverlay, { onClose: () => {} }, h(C.DigestModal, { detail: detailFixture() })));
+  assert.ok(html.includes('data-component="DigestOverlay"'));
+  assert.ok(html.includes('class="ac-modal-mask"'));
+  assert.ok(html.includes('role="dialog"'));
+  assert.ok(html.includes('aria-modal="true"'));
+  assert.ok(html.includes("摘要内容"));
+  assert.ok(html.includes("关闭"));
+});
+
+test("ArchiveCompressionView: page state reaches the details rows (digest/restore loading disables and shows in-flight text)", () => {
+  const digestLoading = render(C.ArchiveCompressionView, {
+    state: pageState({ digestLoading: "sess-aaaa1111" }),
+    t: null,
+  });
+  assert.ok(digestLoading.includes("读取中…"));
+  assert.match(digestLoading, /data-action="open-digest"[^>]*disabled/);
+  assert.match(digestLoading, /data-action="open-digest"[^>]*aria-busy="true"/);
+  const restoring = render(C.ArchiveCompressionView, {
+    state: pageState({
+      restoring: "sess-aaaa1111",
+      status: statusFixture({
+        totals: {
+          archivedSessions: 1, originalFileBytes: 2048, currentFileBytes: 1024, savedFileBytes: 1024, savedPct: 50,
+          losslessSavedBytes: 0, digestSavedBytes: 1024, backupBytes: 1024, backupFiles: 1,
+        },
+        sessions: [sessionRow({ sessionId: "sess-aaaa1111", lastProcessedAt: NOW, backupAvailable: true })],
+      }),
+    }),
+    t: null,
+  });
+  assert.ok(restoring.includes("恢复中…"));
+  assert.match(restoring, /data-action="restore-backup"[^>]*disabled/);
+});
+
+test("ArchiveCompressionView: digest opens as a fixed overlay modal, and the page ships its fixed-position CSS", () => {
+  const detail = detailFixture();
+  const html = render(C.ArchiveCompressionView, {
+    state: pageState({ digest: { sessionId: detail.sessionId, detail } }),
+    t: null,
+  });
+  assert.ok(html.includes('data-component="DigestOverlay"'));
+  assert.ok(html.includes("摘要内容"));
+  assert.ok(html.includes('aria-modal="true"'));
+  assert.match(html, /\.ac-modal-overlay\s*\{[^}]*position:\s*fixed/);
+  assert.match(html, /\.ac-modal-overlay\s*\{[^}]*z-index:/);
+  assert.match(html, /\.ac-modal\s*\{[^}]*overflow-y:\s*auto/);
 });
 
 // ---------------------------------------------------------------------------

@@ -35,7 +35,7 @@ function hashTree(dir) {
 
 test("manifest: name/version/license/type/main/exports/dsh/engines/scripts/peerDependencies", () => {
   assert.equal(manifest.name, "dsh-archive-compression");
-  assert.equal(manifest.version, "0.2.0");
+  assert.equal(manifest.version, "0.2.1");
   assert.equal(manifest.license, "Apache-2.0");
   assert.equal(manifest.type, "module");
   assert.equal(manifest.icon, "icon.svg");

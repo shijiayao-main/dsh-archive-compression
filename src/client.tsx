@@ -3,6 +3,7 @@
 // 宿主客户端运行时包；不加载外部资源；不直接发起网络请求。
 import type { ReactNode } from "react";
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import {
   AUTO_ARCHIVE_DAYS_OPTIONS,
   BACKUP_MODES,
@@ -1255,7 +1256,7 @@ export function DigestModal(props: {
   const chainModel = [...chain].reverse().find((entry) => !!entry.model)?.model ?? null;
   const model = detail?.model ?? chainModel;
   return (
-    <section className="ac-modal" role="dialog" aria-label="会话摘要">
+    <section className="ac-modal" role="dialog" aria-modal="true" aria-label="会话摘要" tabIndex={-1}>
       <h3 className="ac-section-title">会话摘要</h3>
       {error ? (
         <div className="ac-inline-error ac-error-text" data-error="digest">
@@ -1379,6 +1380,45 @@ export function DigestModal(props: {
   );
 }
 
+/**
+ * 摘要弹窗的遮罩层：把 DigestModal 作为全屏浮层挂到 document.body，
+ * 避免它落在长页面的最底部、被滚动容器裁在可视区之外。
+ * 关闭路径：遮罩点击与 Escape（监听只在挂载期间存在）。
+ */
+export function DigestOverlay(props: { readonly onClose?: () => unknown; readonly children?: ReactNode }): ReactNode {
+  const { onClose } = props;
+  useEffect(() => {
+    if (typeof document === "undefined" || typeof onClose !== "function") return undefined;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      onClose();
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, [onClose]);
+  const overlay = (
+    <div className="ac-modal-overlay" data-component="DigestOverlay">
+      <div
+        className="ac-modal-mask"
+        data-modal-mask="true"
+        aria-hidden="true"
+        onClick={() => {
+          if (typeof onClose === "function") onClose();
+        }}
+      />
+      <div className="ac-modal-frame">{props.children}</div>
+    </div>
+  );
+  if (typeof document !== "undefined" && document.body && typeof createPortal === "function") {
+    return createPortal(overlay, document.body);
+  }
+  return overlay;
+}
+
 export function EmptyState(props: { readonly status?: unknown; readonly t?: Translate }): ReactNode {
   return (
     <div className="ac-empty" data-empty="true">
@@ -1492,6 +1532,8 @@ export const __components = {
   SkippedSummary,
   DetailsBlock,
   DigestModal,
+  DigestOverlay,
+  ArchiveCompressionView,
   EmptyState,
   ErrorState,
   Banners,
@@ -1590,7 +1632,11 @@ const PAGE_CSS = `
 .ac-digest-label { font-weight: 600; margin-bottom: 2px; }
 .ac-skip-summary { list-style: disc; }
 .ac-skip-details { margin-top: 6px; }
-.ac-modal { border-color: var(--dsw-alias-brand-primary); }
+.ac-modal { width: 100%; max-height: 100%; box-sizing: border-box; overflow-y: auto; border-color: var(--dsw-alias-brand-primary); box-shadow: var(--dsw-elevation-prominent, 0 8px 30px rgba(0, 0, 0, 0.18)); }
+.ac-modal:focus { outline: none; }
+.ac-modal-overlay { position: fixed; inset: 0; z-index: 1100; display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box; }
+.ac-modal-mask { position: absolute; inset: 0; background: var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, 0.24)); backdrop-filter: var(--dsw-mask-blur, none); }
+.ac-modal-frame { position: relative; z-index: 1; display: flex; flex-direction: column; width: min(680px, 100%); max-height: min(80vh, 760px); min-height: 0; }
 `;
 
 // ---------------------------------------------------------------------------
@@ -1601,6 +1647,158 @@ interface ArchiveCompressionPageProps {
   readonly form?: unknown;
   readonly t?: Translate;
   readonly close?: () => void;
+}
+
+/** 呈现层默认状态：无控制器状态时（静态渲染/fixture）按“加载中”空页面展示。 */
+const EMPTY_PAGE_STATE: ArchivePageState = {
+  phase: "loading",
+  error: null,
+  status: null,
+  scan: null,
+  selected: new Set<string>(),
+  scanning: false,
+  refreshing: false,
+  starting: false,
+  digestLoading: null,
+  restoring: null,
+  redigesting: null,
+  confirmOpen: false,
+  digest: null,
+  digestError: null,
+  polling: false,
+  saving: false,
+  settingsError: null,
+  notice: null,
+  sweeping: false,
+};
+
+export interface ArchiveCompressionViewProps {
+  readonly state?: unknown;
+  readonly form?: unknown;
+  readonly t?: Translate;
+  readonly onRetry?: () => unknown;
+  readonly onRefresh?: () => unknown;
+  readonly onScan?: () => unknown;
+  readonly onOpenConfirm?: () => unknown;
+  readonly onConfirm?: () => unknown;
+  readonly onCancelConfirm?: () => unknown;
+  readonly onToggleSession?: (sessionId: string) => unknown;
+  readonly onOpenDigest?: (sessionId: string) => unknown;
+  readonly onRestore?: (sessionId: string) => unknown;
+  readonly onForceRedigest?: (sessionId: string) => unknown;
+  readonly onCloseDigest?: () => unknown;
+  readonly onSetSetting?: (field: string, value: unknown) => unknown;
+  readonly onRunSweep?: () => unknown;
+}
+
+/**
+ * 页面呈现层（纯 props）：状态全部来自 state，操作全部走回调。
+ * 控制器只负责把 state 和回调接进来；测试可直接渲染该组件校验状态传递
+ * （例如会话明细的读取中状态与摘要浮层）。
+ */
+export function ArchiveCompressionView(props: ArchiveCompressionViewProps): ReactNode {
+  const state = asState(props.state) ?? EMPTY_PAGE_STATE;
+  const form = props.form ?? null;
+  const t = props.t;
+  const status = state.status;
+  const loading = state.phase === "loading" && !status;
+  const empty = !!status && status.totals.archivedSessions === 0;
+  const openDigest = (sessionId: string): void => {
+    if (typeof props.onOpenDigest === "function") props.onOpenDigest(sessionId);
+  };
+  const restoreBackup = (sessionId: string): void => {
+    if (typeof props.onRestore === "function") props.onRestore(sessionId);
+  };
+  const refresh = (): void => {
+    if (typeof props.onRefresh === "function") props.onRefresh();
+  };
+  return (
+    <section className="ac-page" data-component="ArchiveCompressionPage">
+      <style>{PAGE_CSS}</style>
+      <HeaderView status={status} t={t} />
+      <Banners status={status} scan={state.scan} state={state} form={form} t={t} />
+      {state.phase === "error" ? (
+        <ErrorState
+          state={state}
+          error={state.error}
+          t={t}
+          onRetry={() => {
+            if (typeof props.onRetry === "function") props.onRetry();
+            else refresh();
+          }}
+        />
+      ) : null}
+      {loading ? (
+        <div className="ac-loading" data-loading="true">
+          {tr(t, "loading", "正在加载归档占用…")}
+        </div>
+      ) : null}
+      {status ? <OverviewCards status={status} t={t} /> : null}
+      <SettingsBlock
+        form={form}
+        status={status}
+        scan={state.scan}
+        state={state}
+        t={t}
+        saving={state.saving}
+        settingsError={state.settingsError}
+        sweeping={state.sweeping}
+        onSetSetting={(field, value) => {
+          if (typeof props.onSetSetting === "function") props.onSetSetting(field, value);
+        }}
+        onRunSweep={() => {
+          if (typeof props.onRunSweep === "function") props.onRunSweep();
+        }}
+      />
+      {empty ? <EmptyState status={status} t={t} /> : null}
+      <ActionsBlock
+        status={status}
+        scan={state.scan}
+        state={state}
+        t={t}
+        onRefresh={refresh}
+        onScan={() => {
+          if (typeof props.onScan === "function") props.onScan();
+        }}
+        onOpenConfirm={() => {
+          if (typeof props.onOpenConfirm === "function") props.onOpenConfirm();
+        }}
+        onConfirm={() => {
+          if (typeof props.onConfirm === "function") props.onConfirm();
+        }}
+        onCancel={() => {
+          if (typeof props.onCancelConfirm === "function") props.onCancelConfirm();
+        }}
+        onToggleSession={(sessionId) => {
+          if (typeof props.onToggleSession === "function") props.onToggleSession(sessionId);
+        }}
+        onOpenDigest={openDigest}
+      />
+      <SkippedSummary scan={state.scan} t={t} />
+      {status && !empty ? (
+        <DetailsBlock
+          status={status}
+          state={state}
+          t={t}
+          onOpenDigest={openDigest}
+          onRestore={restoreBackup}
+        />
+      ) : null}
+      {state.digest || state.digestError ? (
+        <DigestOverlay onClose={props.onCloseDigest}>
+          <DigestModal
+            state={state}
+            t={t}
+            onClose={props.onCloseDigest}
+            onForceRedigest={(sessionId) => {
+              if (typeof props.onForceRedigest === "function") props.onForceRedigest(sessionId);
+            }}
+            onRestore={restoreBackup}
+          />
+        </DigestOverlay>
+      ) : null}
+    </section>
+  );
 }
 
 export function ArchiveCompressionPage(props: ArchiveCompressionPageProps): ReactNode {
@@ -1635,98 +1833,25 @@ export function ArchiveCompressionPage(props: ArchiveCompressionPageProps): Reac
     else controller.stopPolling();
   }, [controller, jobState]);
 
-  const status = state.status;
-  const loading = state.phase === "loading" && !status;
-  const empty = !!status && status.totals.archivedSessions === 0;
-
   return (
-    <section className="ac-page" data-component="ArchiveCompressionPage">
-      <style>{PAGE_CSS}</style>
-      <HeaderView status={status} t={t} />
-      <Banners status={status} scan={state.scan} state={state} form={form} t={t} />
-      {state.phase === "error" ? (
-        <ErrorState
-          state={state}
-          error={state.error}
-          t={t}
-          onRetry={() => {
-            void controller.refresh();
-          }}
-        />
-      ) : null}
-      {loading ? (
-        <div className="ac-loading" data-loading="true">
-          {tr(t, "loading", "正在加载归档占用…")}
-        </div>
-      ) : null}
-      {status ? <OverviewCards status={status} t={t} /> : null}
-      <SettingsBlock
-        form={form}
-        status={status}
-        scan={state.scan}
-        state={state}
-        t={t}
-        saving={state.saving}
-        settingsError={state.settingsError}
-        sweeping={state.sweeping}
-        onSetSetting={(field, value) => {
-          void controller.setSetting(field, value);
-        }}
-        onRunSweep={() => {
-          void controller.runSweepNow();
-        }}
-      />
-      {empty ? <EmptyState status={status} t={t} /> : null}
-      <ActionsBlock
-        status={status}
-        scan={state.scan}
-        state={state}
-        t={t}
-        onRefresh={() => {
-          void controller.refresh();
-        }}
-        onScan={() => {
-          void controller.scan();
-        }}
-        onOpenConfirm={() => controller.openConfirm()}
-        onConfirm={() => {
-          void controller.confirmRun();
-        }}
-        onCancel={() => controller.closeConfirm()}
-        onToggleSession={(sessionId) => controller.toggleSession(sessionId)}
-        onOpenDigest={(sessionId) => {
-          void controller.openDigest(sessionId);
-        }}
-      />
-      <SkippedSummary scan={state.scan} t={t} />
-      {status && !empty ? (
-        <DetailsBlock
-          status={status}
-          t={t}
-          onOpenDigest={(sessionId) => {
-            void controller.openDigest(sessionId);
-          }}
-          onRestore={(sessionId) => {
-            void controller.restoreBackup(sessionId);
-          }}
-        />
-      ) : null}
-      {state.digest || state.digestError ? (
-        <DigestModal
-          state={state}
-          t={t}
-          onClose={() => {
-            controller.closeDigest();
-          }}
-          onForceRedigest={(sessionId) => {
-            void controller.forceRedigest(sessionId);
-          }}
-          onRestore={(sessionId) => {
-            void controller.restoreBackup(sessionId);
-          }}
-        />
-      ) : null}
-    </section>
+    <ArchiveCompressionView
+      state={state}
+      form={form}
+      t={t}
+      onRetry={() => { void controller.refresh(); }}
+      onRefresh={() => { void controller.refresh(); }}
+      onScan={() => { void controller.scan(); }}
+      onOpenConfirm={() => controller.openConfirm()}
+      onConfirm={() => { void controller.confirmRun(); }}
+      onCancelConfirm={() => controller.closeConfirm()}
+      onToggleSession={(sessionId) => controller.toggleSession(sessionId)}
+      onOpenDigest={(sessionId) => { void controller.openDigest(sessionId); }}
+      onRestore={(sessionId) => { void controller.restoreBackup(sessionId); }}
+      onForceRedigest={(sessionId) => { void controller.forceRedigest(sessionId); }}
+      onCloseDigest={() => controller.closeDigest()}
+      onSetSetting={(field, value) => { void controller.setSetting(field, value); }}
+      onRunSweep={() => { void controller.runSweepNow(); }}
+    />
   );
 }
 

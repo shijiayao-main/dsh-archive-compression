@@ -23,7 +23,7 @@ async function fileExists(relativePath) {
 
 const manifest = JSON.parse(await readFile(resolve(root, "package.json"), "utf8"));
 check(manifest.name === "dsh-archive-compression", `package.json name 应为 dsh-archive-compression（实际 ${manifest.name}）`);
-check(manifest.version === "0.2.0", `package.json version 应为 0.2.0（实际 ${manifest.version}）`);
+check(manifest.version === "0.2.1", `package.json version 应为 0.2.1（实际 ${manifest.version}）`);
 check(manifest.license === "Apache-2.0", `license 应为 Apache-2.0（实际 ${manifest.license}）`);
 check(manifest.type === "module", "type 应为 module");
 check(manifest.main === "lib/index.js", "main 应为 lib/index.js");

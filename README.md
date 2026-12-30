@@ -41,13 +41,13 @@ DeepSeek Harness（DSH）归档压缩插件：把**已归档**会话按「项目
 |---|---|
 | DSH | 基线 `0.4.0-rc.1`；`engines.dsh: ">=0.4.0-rc.1 <0.5.0-0"` |
 | Node.js | `engines.node: "^22.19.0 || >=24.0.0"`；建议 Node 24.21.0（Node 22 的 zstd 未实测，启动时会自检并在不支持时禁用） |
-| 插件包 | `dsh-archive-compression` 0.2.0 |
+| 插件包 | `dsh-archive-compression` 0.2.1 |
 | 配置行 row id | `archive-compression` |
 | 许可证 | Apache-2.0 |
 
 ### 3.2 在 DSH Desktop 中安装
 
-1. 按 3.3 在本地构建，得到 `dsh-archive-compression-0.2.0.tgz`。
+1. 按 3.3 在本地构建，得到 `dsh-archive-compression-0.2.1.tgz`。
 2. 在 DSH Desktop 的 **Plugins 页**安装该 `.tgz`，或通过 `plugin_manager` 安装构建后的 `.tgz`。
 3. 启用插件后，在工作区入口栏点击「归档压缩」（与“插件 / 插件市场 / 专家”等入口并列），或打开 **Settings → 归档压缩**。
 
@@ -74,14 +74,14 @@ pnpm pack:check   # 等价于 pnpm pack --dry-run，核对打包清单
 
 全局入口「归档压缩」（`main` key + `sidebar.panellist` id 均为 `archive-compression`，order 5）和设置页「归档压缩」（`settings.section`，id `archive-compression`）展示同一页面，包含以下区块：
 
-- **页头**：标题旁显示当前前端构建的插件版本（如 `v0.2.0`）；更新插件并完全退出重开 DSH Desktop 后，这里应变为新版本号，否则说明页面仍在用旧前端。
+- **页头**：标题旁显示当前前端构建的插件版本（如 `v0.2.1`）；更新插件并完全退出重开 DSH Desktop 后，这里应变为新版本号，否则说明页面仍在用旧前端。
 - **概览卡片**：归档占用；压缩前占用；已节省（节省比例，副行为「无损重封装 / AI 摘要」拆分明细）；备份占用（标注「不计入归档占用」）。
 - **设置**：自动归档（6 个选项）与「立即执行一轮自动归档」；「启用归档压缩」（`compressionEnabled`，默认开）；「自动压缩已归档会话」（`autoCompress`，默认关，控件旁有固定隐私提示）；备份模式（`none`/`keep`）；模型路由状态（显示 `模型路由：provider/model`，并区分「路由已解析」与「实际调用尚未验证」/路由失败原因）；最近自动归档检查结果。
 - **扫描与压缩**：「扫描预览」→ 候选表（可勾选；默认最多选中前 `MAX_BATCH=200` 个，超过时给出提示）→「开始压缩」→ 确认面板（「确认压缩」/「取消」，显示在操作按钮下方、候选表上方，打开确认期间隐藏重复的「开始压缩」按钮）→ 运行进度（每 2 秒刷新；运行期间按钮禁用并显示「运行期间不可取消」）；提供「刷新」按钮，页面每 10 秒也会刷新状态。没有勾选任何会话时，「确认压缩」禁用并提示「请先在预览表中勾选至少一个会话。」；取消到 0 个时确认面板自动收起。确认请求会携带扫描时生成的计划（level/action/bucketKey），服务端执行前会重新校验；计划变化时返回 409 `PLAN_CHANGED`，要求重新扫描确认。扫描需要逐个读取并解码归档会话日志（校验官方 handle 与明文哈希，耗时随归档量和日志大小增长），请求完成前按钮显示「正在扫描…」并禁用、下方显示进度提示，重复点击不会重复发起扫描；扫描/压缩失败的错误显示在操作按钮下方。
 - **扫描预览复用**：扫描结果与勾选状态在当前页面会话内保留 30 分钟，切换到别的页面再回来不必重新扫描；按钮文案变为「重新扫描」，并显示「扫描于 YYYY-MM-DD HH:mm」。首次加载状态时若发现归档占用、分桶相关设置、运行时或模型状态已变化，缓存自动失效并提示重新扫描；开始压缩、强制重新摘要、恢复备份或设置保存成功后也会清空旧预览。压缩请求执行前 Host 仍会重新扫描并校验计划，缓存不会绕过最终校验。刷新整个页面或重启 DSH Desktop 后缓存不保留。
 - **状态加载性能**：`GET /status` 只做 `persistence.stat`、读取已有投影缓存/直读缓存行和备份目录统计，不读或解压会话日志，不等待模型路由探测（后台探测结果供后续轮询读取）；记录级哈希与日志内标题回退只在 `scan`/`run`/会话明细进行。前端挂载加载、10 秒轮询、手动刷新与操作后的状态读取共享单飞：同一时刻只有一个 `GET /status` 在途；手动刷新/操作后会等旧请求结束再发一次新请求，不会形成请求堆积。自动周期（含启动 60 秒后的补扫）发现已有手动扫描时会整轮跳过；扫描循环在每个会话之间让出事件循环，避免长任务阻塞状态请求。
 - **跳过明细**：按原因汇总并可展开，中文标签见第 10 节。
-- **会话明细**：按项目 → 桶 → 会话展示状态、级别、原始大小、当前大小、节省、最近处理与「查看摘要」；项目与桶显示压缩前/当前/节省小计；有备份时显示「恢复备份」；摘要弹窗展示标题、摘要（summary）、要点（facts）、决策（decisions）、涉及文件（files）、偏好（preferences）、未完成（openItems）、级别/桶、模型、输入抽取/发送字符数/是否裁剪、最近一次 AI 调用的 token 用量（输入/缓存/输出/推理/合计）、压缩链与失败错误，并可「强制重新生成 AI 摘要」。会话标题：已有压缩记录时用记录标题；尚未压缩的归档会话读取 DSH 持久化的 `title` 投影缓存（缺失时再直读投影缓存行）。`GET /status` 的列表中缓存缺失时显示「未命名会话」，不读日志；会话明细与扫描仍会回退读取日志推导标题。
+- **会话明细**：按项目 → 桶 → 会话展示状态、级别、原始大小、当前大小、节省、最近处理与「查看摘要」；项目与桶显示压缩前/当前/节省小计；有备份时显示「恢复备份」；摘要以挂到 `document.body` 的全屏浮层弹窗展示（点击遮罩或按 Esc 关闭，不随页面长度滚出可视区），展示标题、摘要（summary）、要点（facts）、决策（decisions）、涉及文件（files）、偏好（preferences）、未完成（openItems）、级别/桶、模型、输入抽取/发送字符数/是否裁剪、最近一次 AI 调用的 token 用量（输入/缓存/输出/推理/合计）、压缩链与失败错误，并可「强制重新生成 AI 摘要」。会话标题：已有压缩记录时用记录标题；尚未压缩的归档会话读取 DSH 持久化的 `title` 投影缓存（缺失时再直读投影缓存行）。`GET /status` 的列表中缓存缺失时显示「未命名会话」，不读日志；会话明细与扫描仍会回退读取日志推导标题。
 - **空状态与错误态**：无归档会话时显示「暂无归档会话。归档会话后，可在此查看占用与压缩情况。」；状态读取失败时显示 `无法读取归档压缩状态：<message>` 并提供重试；设置保存失败时显示「保存失败，请重试」；设置保存成功后立即刷新状态并清除旧扫描结果。
 - **操作进行中反馈**：所有会等待 Host 的按钮在请求期间显示旋转 loading 并禁用，控制器同时拒绝重复提交——扫描预览（正在扫描…）、刷新（刷新中…）、确认压缩（正在启动…）、立即执行一轮自动归档（正在检查……）、查看摘要（读取中…）、恢复备份（恢复中…）、强制重新生成 AI 摘要（正在重新生成…）、设置保存（保存中…）；恢复/重摘要期间其余同类按钮一并禁用，避免并发操作。
 - **状态横幅**：无模型路由时显示「模型路由不可用：L2–L5 会自动降级 L1 无损重封装，模型恢复后可重新扫描升级」；运行时不支持 zstd 时显示「当前 Node 运行时不支持 zstd，归档压缩不可用。」；`compressionEnabled=false` 时显示「归档压缩已关闭；设置页仍可查看占用与摘要。」；自动归档结果提示以横幅展示。
@@ -314,14 +314,14 @@ pnpm pack:check   # 等价于 pnpm pack --dry-run，核对打包清单
    - 新调用使用只读验证脚本调用生产 `generateDigest`，token 由脚本按 DSH `TokenUsage` 形状回报；**未**重新跑 0.2.0 的真实 Host 完整安装/重启/UI 链路。此前 0.1.4 的隔离 Host 完整流程（扫描→压缩→写回→读取，848,850 B → 3,392 B）仍有效。真实 Desktop profile 与真实目标会话未被改动。
    - P0 的用量归一化/聚合、失败保留、state/plugin-log 持久化、UI 展示与预算选择均有自动化测试覆盖。`probeLlmStatus` 仍只解析路由，**不验证凭证/额度/真实输出**（`callVerified` 始终为 false）；带 `llmMode:"fake"` 的合成结果不得当作真实效果。L1 无损重封装此前已在真实样本副本上实测文件字节下降 33.90% / 44.22% / 44.42%（`aiCalls=0`，明文 sha256 不变，官方读取器校验通过）。
 
-2. **真实 Desktop 宿主/UI 未实测**：0.1.4 已在隔离 DSH web profile 的真实 Host 走通扫描/运行/写回/读取 API；0.2.0 的结构化抽取、用量展示与预算选择未安装到当前用户 Desktop profile，也未做真实重启后的页面/会话列表/摘要弹窗验收。新变更由 fake host/client、state/plugin-log 往返测试、静态 UI 渲染与上述生产 `generateDigest` 真实调用覆盖；恢复备份、强制重摘要、自动归档检查等流程仍由 fake host/client 测试覆盖。最小摘要日志已用官方 `@deepseek-ai/dsh-session-persistence-jsonl@0.4.0-rc.1` + format catalog 离线校验。
+2. **真实 Desktop 宿主/UI 验收**：0.1.4 已在隔离 DSH web profile 的真实 Host 走通扫描/运行/写回/读取 API；0.2.0 已安装到当前用户 Desktop profile，实测发现「查看摘要」点击后没有可见反馈：页面未把 `state` 传给会话明细（按钮无「读取中…」/禁用反馈），且摘要内容只渲染在长页面最末尾，被滚动容器挡在可视区之外。0.2.1 修复为：会话明细接入页面状态，摘要改为挂到 `document.body` 的全屏浮层弹窗（固定定位、遮罩/Esc 关闭）。构建后的客户端已在无头 Chrome + 模块加载器 stub 下验证：点击后按钮显示「读取中…」并禁用 → 弹窗以 `position: fixed` 出现在视口内、摘要正文可见 → 遮罩与 Esc 均可关闭。**0.2.1 在真实 DSH Desktop 页面内的安装/重启/界面复核仍待完成**；恢复备份、强制重摘要、自动归档检查等流程仍由 fake host/client 测试覆盖。最小摘要日志已用官方 `@deepseek-ai/dsh-session-persistence-jsonl@0.4.0-rc.1` + format catalog 离线校验。
 
 3. **投影缓存私有 API**：缓存失效依赖 `sessionProjectionCache.requireTable().delete(id)`（TS-private，0.4.0-rc.1 可用）；失效失败时降级为缓存短暂陈旧并记录 warning，随后 `cache.write` 重建，revision 变化可自愈。
 4. **搜索索引短期陈旧**：sqlite 搜索索引在会话日志被外部改写后按自身刷新周期对账，短期内可能返回旧内容；无公开 reconcile API，不阻断压缩。
 5. **Windows 未实测**：Windows 上的原子换名/杀毒软件占用未实测；协议避免覆盖式 rename，失败即回滚/fail-closed；chmod 语义可能不同。
 6. **Node 22 zstd 未实测**：本环境运行 Node 24.21.0；Node 22 的 `node:zlib` zstd 未实测。启动时自检 `zstdCompressSync`，不支持则禁用并提示（`RUNTIME_UNSUPPORTED`）；建议 DSH 运行时使用 Node 24.21.0。
 7. **自动归档真机未验证**：自动归档仅以合成会话 + fake timer/registry 验证（O6，synthetic + static），未在真实闲置会话上实测；新增的「立即执行一轮自动归档」、`lastSweepSummary` 与跳过原因展示由 fake registry/route 测试覆盖，未在真机验证。请在 DSH 内按第 12 节手工步骤验证。
-8. **无浏览器自动化视觉验收**：无受控浏览器；UI 仅经模块加载器 stub + 静态渲染与控制器单测验证，未做真实浏览器/视觉验收（浅色/深色、中英文、焦点与滚动未实测）。
+8. **无真实 Desktop 页面内的视觉验收**：UI 主要由模块加载器 stub + 静态渲染与控制器单测验证；0.2.1 另用无头 Chrome 对构建产物做过一次真实 DOM 点击/浮层验证（stub 数据，脚本不入库），但未在真实 DSH Desktop 页面内做浅色/深色、中英文、焦点与滚动视觉验收。
 9. **symlink/TOCTOU**：路径 guard 为词法校验（`isSessionLogPath`），不调用 `realpath`/`lstat` 拒绝 symlink，也不使用 `O_NOFOLLOW`；对 `<DSH_HOME>/sessions/` 有写权限的同机攻击者理论上可放置指向外部文件的 symlink。v1 依赖会话目录的本地权限边界。
 10. **解压无输出/帧数上限**：`decodeSessionLog` 对整文件解压，无输出字节上限/帧数上限；超大或高压缩比日志在 `scan`/运行前校验、或会话明细的标题缓存缺失兜底时可能占用大量内存/主线程（本地 DoS 风险，需会话日志写权限或异常大的历史会话）。`GET /status` 不读/不解压会话日志，只使用投影缓存与 `persistence.stat`。
 11. **prompt 注入**：会话内容中的恶意工具输出可能影响摘要字段；摘要是模型生成的，**不应被视为用户原始指令**。插件无工具执行能力，输出受 JSON shape/长度/数量限制，但摘要以 `user/message`（`source.kind:"user"`）写回，用户继续该会话时可能在“用户消息”信任层看到被注入内容。
@@ -377,10 +377,10 @@ pnpm test           # build + node --import tsx --test test/*.test.mjs
 pnpm pack:check     # pnpm pack --dry-run
 ```
 
-- **测试**：`pnpm test` 当前 **253/253 通过**（20 个测试文件；另有编译期类型断言 `test/types/contracts.ts`）。在 `DSH_TEST_CORPUS_ROOT` 指向不存在目录（即没有私有真实语料）时同样 **253/253 通过，0 跳过**（自动使用确定性合成语料）。
+- **测试**：`pnpm test` 当前 **256/256 通过**（20 个测试文件；另有编译期类型断言 `test/types/contracts.ts`）。在 `DSH_TEST_CORPUS_ROOT` 指向不存在目录（即没有私有真实语料）时同样 **256/256 通过，0 跳过**（自动使用确定性合成语料）。
 - **隔离**：测试通过 `withIsolatedDshHome` 把 `DSH_HOME` 指向 `mkdtemp` 沙盒并恢复；不写入真实 `$DSH_HOME`、profile 或 DSH 安装目录。
 - **测试语料**：真实归档样本只在沙盒副本上回放，不随仓库发布（仓库不含测试语料）；回放会断言语料与真实 home 的可写路径未被修改。私有语料（若本地存在）需在 `<CORPUS_ROOT>/archived-activity.json` 提供 S10–S12 的 sessionId/activityAt 映射；该文件不提交，公开仓库只带合成映射。干净克隆缺少 `.swarm/corpus` 时，`test/helpers/corpus.mjs` 会用 `test/helpers/synthetic-corpus.mjs` 生成确定性的 v4 合成语料回退，`corpus-replay` 与 `official-reader` 测试仍执行而非跳过。也可用 `DSH_TEST_CORPUS_ROOT=/tmp/empty pnpm test` 验证该回退。
-- **构建约束**：构建代码不 import `@deepseek-ai/dsh-client-*`；Client bundle 运行期只 require `react`/`react/jsx-runtime`；`lib/` 是已提交的构建产物，修改 `src/` 后请重新 `pnpm build`。
+- **构建约束**：构建代码不 import `@deepseek-ai/dsh-client-*`；Client bundle 运行期只 require `react`/`react/jsx-runtime`/`react-dom`（宿主模块表内置）；`lib/` 是已提交的构建产物，修改 `src/` 后请重新 `pnpm build`。
 - **包检查**：`node scripts/check-package.mjs` 当前输出 `check-package: OK（33 项检查）`。
 - **类型检查**：`pnpm typecheck`（包含 `test/types/contracts.ts` 的编译期断言）。
 - **打包内容**：`pnpm pack --dry-run` 仅包含 `lib/`、`locale/`、`icon.svg`、`cordis.patch.yml`、`README.md`、`LICENSE`、`NOTICE` 与 `package.json`；不包含 `src/`、`test/`、`scripts/`、依赖、构建缓存或过程产物。

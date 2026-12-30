@@ -2,8 +2,11 @@
 // browser, fake config form, fake fetchJson, and fake clock (design §8.6).
 // No jsdom/happy-dom; no new dependencies (react + react-dom/server only).
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+
+const require = createRequire(import.meta.url);
 
 export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 export const LIB_DIR = join(REPO_ROOT, "lib");
@@ -18,9 +21,11 @@ export async function loadClientBundle(clientPath = join(LIB_DIR, "client.js")) 
   const react = await import("react");
   const jsxRuntime = await import("react/jsx-runtime");
   const reactDomServer = await import("react-dom/server");
+  const reactDom = require("react-dom");
   const requireMap = {
     react,
     "react/jsx-runtime": jsxRuntime,
+    "react-dom": reactDom,
     "react-dom/server": reactDomServer,
   };
   let definition = null;
