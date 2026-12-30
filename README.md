@@ -47,9 +47,17 @@ DeepSeek Harness（DSH）归档压缩插件：把**已归档**会话按「项目
 
 ### 3.2 在 DSH Desktop 中安装
 
+**方式 A：插件市场或 GitHub 源码（免本地构建）**
+
+- 插件市场：在 DSH Desktop 的 **Plugins → Plugin Market** 搜索「归档压缩」安装并启用（列表收录后可见）。
+- 命令行：在终端执行 `dsh plugin add github:shijiayao-main/dsh-archive-compression`；若命令使用的 profile 不是 Desktop 正在用的那个，按需加 `--profile <name>`（例如 `dsh plugin --profile web add github:shijiayao-main/dsh-archive-compression`）。
+
+**方式 B：本地 `.tgz`（开发或离线环境）**
+
 1. 按 3.3 在本地构建，得到 `dsh-archive-compression-0.2.2.tgz`。
 2. 在 DSH Desktop 的 **Plugins 页**安装该 `.tgz`，或通过 `plugin_manager` 安装构建后的 `.tgz`。
-3. 启用插件后，在工作区入口栏点击「归档压缩」（与“插件 / 插件市场 / 专家”等入口并列），或打开 **Settings → 归档压缩**。
+
+启用插件后，在工作区入口栏点击「归档压缩」（与“插件 / 插件市场 / 专家”等入口并列），或打开 **Settings → 归档压缩**。
 
 > 安装或更新插件后请**完全退出并重新打开 DSH Desktop**（仅按 Ctrl+R / 视图 → 重新加载页面可能仍在使用旧前端模块：页面脚本清单由 Harness 主进程启动时建立，重装插件只更新磁盘与 Profile，不会替换已经运行中的前端模块）。确认方法：在开发者工具 Console 执行 `globalThis.__DSH_BOOT__?.entries?.find(e => e.id === 'dsh-archive-compression')?.rev`，重启后应变成新构建的 rev。
 

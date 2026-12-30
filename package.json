@@ -4,6 +4,10 @@
   "description": "Compress archived DeepSeek Harness sessions by project and time bucket with AI digests.",
   "type": "module",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/shijiayao-main/dsh-archive-compression.git"
+  },
   "icon": "icon.svg",
   "main": "lib/index.js",
   "exports": {
