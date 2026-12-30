@@ -1,0 +1,28 @@
+README.md
+  h_7dc1bf3887130d 44,50,77,84,317,324,380,383
+lib/client.js
+  h_7dc1bf3887130d 6,64-69
+package.json
+  h_7dc1bf3887130d 3
+scripts/check-package.mjs
+  h_7dc1bf3887130d 26
+src/client.tsx
+  h_7dc1bf3887130d 6,1259,1383-1421,1535-1536,1635-1639,1652-1673,1675-1692,1694-1702,1706-1714,1726-1727,1747,1750,1759,1761-1764,1767-1770,1772-1773,1775,1781,1783-1784,1788-1798,1804-1857
+test/build.test.mjs
+  h_7dc1bf3887130d 38
+test/client.test.mjs
+  h_7dc1bf3887130d 101-132,137,142,310-312,642-690
+test/helpers/client.mjs
+  h_7dc1bf3887130d 5,9-10,24,28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a502591d59d973e8f0fa8dc073f34c1ea29f01cc",
+  "prompts": {},
+  "humans": {
+    "h_7dc1bf3887130d": {
+      "author": "shijiayao <32740499+shijiayao-main@users.noreply.github.com>"
+    }
+  }
+}
