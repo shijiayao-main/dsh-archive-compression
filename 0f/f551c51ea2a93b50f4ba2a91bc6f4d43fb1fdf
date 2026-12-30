@@ -1,0 +1,60 @@
+README.ja.md
+  h_7dc1bf3887130d 3,54-55,100
+README.md
+  h_7dc1bf3887130d 3,54-55,100
+README.zh-CN.md
+  h_7dc1bf3887130d 3,54-55,100
+docs/DETAIL.ja.md
+  h_7dc1bf3887130d 23
+docs/DETAIL.md
+  h_7dc1bf3887130d 23
+docs/DETAIL.zh.md
+  h_7dc1bf3887130d 23
+docs/en/development.md
+  h_7dc1bf3887130d 12,16,18
+docs/en/install.md
+  h_7dc1bf3887130d 42,46
+docs/en/limits.md
+  h_7dc1bf3887130d 23,29,40
+docs/en/reference.md
+  h_7dc1bf3887130d 11-12,14,17
+docs/en/usage.md
+  h_7dc1bf3887130d 39
+docs/en/verification.md
+  h_7dc1bf3887130d 20-23
+docs/zh-CN/development.md
+  h_7dc1bf3887130d 12,16,18
+docs/zh-CN/install.md
+  h_7dc1bf3887130d 42,46
+docs/zh-CN/limits.md
+  h_7dc1bf3887130d 23,29,40
+docs/zh-CN/reference.md
+  h_7dc1bf3887130d 11-12,14,17
+docs/zh-CN/usage.md
+  h_7dc1bf3887130d 39
+docs/zh-CN/verification.md
+  h_7dc1bf3887130d 20-23
+lib/client.js
+  h_7dc1bf3887130d 6,214
+scripts/check-package.mjs
+  h_7dc1bf3887130d 62
+src/client-i18n.ts
+  h_7dc1bf3887130d 3,797
+src/client.tsx
+  h_7dc1bf3887130d 55
+test/build.test.mjs
+  h_7dc1bf3887130d 96-97,118
+test/client.test.mjs
+  h_7dc1bf3887130d 149,185,188,226-229,233,236-238,249,256,302-303,311
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0ff551c51ea2a93b50f4ba2a91bc6f4d43fb1fdf",
+  "prompts": {},
+  "humans": {
+    "h_7dc1bf3887130d": {
+      "author": "shijiayao <32740499+shijiayao-main@users.noreply.github.com>"
+    }
+  }
+}
