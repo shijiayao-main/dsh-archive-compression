@@ -666,60 +666,62 @@ export function CandidateTable(props: {
   return (
     <div className="ac-candidates">
       <h3 className="ac-section-title">压缩预览</h3>
-      <table className="ac-table">
-        <thead>
-          <tr>
-            <th>选择</th>
-            <th>会话</th>
-            <th>项目</th>
-            <th>级别/桶</th>
-            <th>动作</th>
-            <th>字节</th>
-            <th>阻塞原因</th>
-          </tr>
-        </thead>
-        <tbody>
-          {candidates.map((candidate) => {
-            const blocked = candidate.blocked !== null && candidate.blocked !== undefined;
-            const checked = selected.has(candidate.sessionId);
-            const beforeBytes = candidate.beforeBytes;
-            return (
-              <tr key={candidate.sessionId} data-session-id={candidate.sessionId} data-blocked={candidate.blocked ?? ""}>
-                <td>
-                  <input
-                    type="checkbox"
-                    aria-label={`选择 ${candidate.title || candidate.sessionId}`}
-                    data-session-id={candidate.sessionId}
-                    checked={checked}
-                    disabled={blocked}
-                    onChange={() => {
-                      if (typeof props.onToggleSession === "function") props.onToggleSession(candidate.sessionId);
-                    }}
-                  />
-                </td>
-                <td>
-                  <span>{candidate.title || candidate.sessionId}</span>
-                  <span className="ac-muted">{` #${candidate.sessionId.slice(0, 8)}`}</span>
-                </td>
-                <td>{candidate.projectKey}</td>
-                <td>
-                  <span>{levelLabel(candidate.level)}</span>
-                  <span className="ac-muted">{` ${candidate.bucketKey ?? ""}`}</span>
-                </td>
-                <td data-action={candidate.action}>{ACTION_LABELS[candidate.action] ?? candidate.action}</td>
-                <td>{typeof beforeBytes === "number" ? formatBytes(beforeBytes) : "—"}</td>
-                <td data-blocked={candidate.blocked ?? ""} data-fallback={candidate.fallback ?? ""}>
-                  {blocked
-                    ? skipReasonLabel(candidate.blocked ?? "NO_MODEL")
-                    : candidate.fallback === "NO_MODEL"
-                      ? "模型不可用，自动降级 L1 无损重封装"
-                      : "—"}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <div className="ac-table-scroll">
+        <table className="ac-table ac-candidate-table">
+          <thead>
+            <tr>
+              <th>选择</th>
+              <th>会话</th>
+              <th>项目</th>
+              <th>级别/桶</th>
+              <th>动作</th>
+              <th>字节</th>
+              <th>阻塞原因</th>
+            </tr>
+          </thead>
+          <tbody>
+            {candidates.map((candidate) => {
+              const blocked = candidate.blocked !== null && candidate.blocked !== undefined;
+              const checked = selected.has(candidate.sessionId);
+              const beforeBytes = candidate.beforeBytes;
+              return (
+                <tr key={candidate.sessionId} data-session-id={candidate.sessionId} data-blocked={candidate.blocked ?? ""}>
+                  <td className="ac-cell-check" data-label="选择">
+                    <input
+                      type="checkbox"
+                      aria-label={`选择 ${candidate.title || candidate.sessionId}`}
+                      data-session-id={candidate.sessionId}
+                      checked={checked}
+                      disabled={blocked}
+                      onChange={() => {
+                        if (typeof props.onToggleSession === "function") props.onToggleSession(candidate.sessionId);
+                      }}
+                    />
+                  </td>
+                  <td className="ac-cell-session" data-label="会话">
+                    <span className="ac-session-title">{candidate.title || candidate.sessionId}</span>
+                    <span className="ac-muted ac-session-id">{` #${candidate.sessionId.slice(0, 8)}`}</span>
+                  </td>
+                  <td data-label="项目">{candidate.projectKey}</td>
+                  <td className="ac-cell-nowrap" data-label="级别/桶">
+                    <span>{levelLabel(candidate.level)}</span>
+                    <span className="ac-muted">{` ${candidate.bucketKey ?? ""}`}</span>
+                  </td>
+                  <td className="ac-cell-nowrap" data-label="动作" data-action={candidate.action}>{ACTION_LABELS[candidate.action] ?? candidate.action}</td>
+                  <td className="ac-cell-nowrap" data-label="字节">{typeof beforeBytes === "number" ? formatBytes(beforeBytes) : "—"}</td>
+                  <td data-label="阻塞原因" data-blocked={candidate.blocked ?? ""} data-fallback={candidate.fallback ?? ""}>
+                    {blocked
+                      ? skipReasonLabel(candidate.blocked ?? "NO_MODEL")
+                      : candidate.fallback === "NO_MODEL"
+                        ? "模型不可用，自动降级 L1 无损重封装"
+                        : "—"}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
       {candidates.length === 0 ? <div className="ac-muted">没有可压缩的候选会话。</div> : null}
     </div>
   );
@@ -957,88 +959,92 @@ function SessionTable(props: {
   const digestLoading = props.digestLoading ?? null;
   const restoring = props.restoring ?? null;
   return (
-    <table className="ac-table ac-session-table">
-      <thead>
-        <tr>
-          <th>会话</th>
-          <th>状态</th>
-          <th>级别</th>
-          <th>原始大小</th>
-          <th>当前大小</th>
-          <th>节省</th>
-          <th>最近处理</th>
-          <th>操作</th>
-        </tr>
-      </thead>
-      <tbody>
-        {sessions.map((session) => {
-          const hasRecord = session.lastProcessedAt !== null && session.lastProcessedAt !== undefined;
-          const stateLabel = SESSION_STATE_LABELS[session.state] ?? session.state;
-          return (
-            <tr key={session.sessionId} data-session-id={session.sessionId} data-state={session.state}>
-              <td>
-                <span>{session.title || session.sessionId}</span>
-                <span className="ac-muted">{` #${session.sessionId.slice(0, 8)}`}</span>
-              </td>
-              <td>
-                <span>{stateLabel}</span>
-                {session.fallback === "NO_MODEL" ? <span className="ac-muted">（L1 兜底）</span> : null}
-                {session.error ? <span className="ac-error-text">{` ${session.error.code}`}</span> : null}
-              </td>
-              <td>{levelLabel(session.level)}</td>
-              <td>{formatBytes(session.originalFileBytes)}</td>
-              <td>{formatBytes(session.currentFileBytes)}</td>
-              <td>{`${formatBytes(session.savedFileBytes)}（${formatPct(session.savedPct)}）`}</td>
-              <td>{session.lastProcessedAt !== null && session.lastProcessedAt !== undefined ? formatTime(session.lastProcessedAt) : "—"}</td>
-              <td>
-                <button
-                  type="button"
-                  className="ac-button ac-button-small"
-                  data-action="open-digest"
-                  data-session-id={session.sessionId}
-                  disabled={!hasRecord || digestLoading !== null}
-                  aria-busy={digestLoading === session.sessionId ? "true" : undefined}
-                  onClick={() => {
-                    if (typeof props.onOpenDigest === "function") props.onOpenDigest(session.sessionId);
-                  }}
-                >
-                  {digestLoading === session.sessionId ? (
-                    <>
-                      <Spinner />
-                      读取中…
-                    </>
-                  ) : (
-                    tr(props.t, "viewDigest", "查看摘要")
-                  )}
-                </button>
-                {session.backupAvailable ? (
-                  <button
-                    type="button"
-                    className="ac-button ac-button-small"
-                    data-action="restore-backup"
-                    data-session-id={session.sessionId}
-                    disabled={restoring !== null}
-                    aria-busy={restoring === session.sessionId ? "true" : undefined}
-                    onClick={() => {
-                      if (typeof props.onRestore === "function") props.onRestore(session.sessionId);
-                    }}
-                  >
-                    {restoring === session.sessionId ? (
-                      <>
-                        <Spinner />
-                        恢复中…
-                      </>
-                    ) : (
-                      "恢复备份"
-                    )}
-                  </button>
-                ) : null}
-              </td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+    <div className="ac-table-scroll">
+      <table className="ac-table ac-session-table">
+        <thead>
+          <tr>
+            <th>会话</th>
+            <th>状态</th>
+            <th>级别</th>
+            <th>原始大小</th>
+            <th>当前大小</th>
+            <th>节省</th>
+            <th>最近处理</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          {sessions.map((session) => {
+            const hasRecord = session.lastProcessedAt !== null && session.lastProcessedAt !== undefined;
+            const stateLabel = SESSION_STATE_LABELS[session.state] ?? session.state;
+            return (
+              <tr key={session.sessionId} data-session-id={session.sessionId} data-state={session.state}>
+                <td className="ac-cell-session" data-label="会话">
+                  <span className="ac-session-title">{session.title || session.sessionId}</span>
+                  <span className="ac-muted ac-session-id">{` #${session.sessionId.slice(0, 8)}`}</span>
+                </td>
+                <td className="ac-cell-nowrap" data-label="状态">
+                  <span>{stateLabel}</span>
+                  {session.fallback === "NO_MODEL" ? <span className="ac-muted">（L1 兜底）</span> : null}
+                  {session.error ? <span className="ac-error-text">{` ${session.error.code}`}</span> : null}
+                </td>
+                <td className="ac-cell-nowrap" data-label="级别">{levelLabel(session.level)}</td>
+                <td className="ac-cell-nowrap" data-label="原始大小">{formatBytes(session.originalFileBytes)}</td>
+                <td className="ac-cell-nowrap" data-label="当前大小">{formatBytes(session.currentFileBytes)}</td>
+                <td className="ac-cell-nowrap" data-label="节省">{`${formatBytes(session.savedFileBytes)}（${formatPct(session.savedPct)}）`}</td>
+                <td className="ac-cell-nowrap" data-label="最近处理">{session.lastProcessedAt !== null && session.lastProcessedAt !== undefined ? formatTime(session.lastProcessedAt) : "—"}</td>
+                <td className="ac-cell-actions" data-label="操作">
+                  <div className="ac-row-actions">
+                    <button
+                      type="button"
+                      className="ac-button ac-button-small"
+                      data-action="open-digest"
+                      data-session-id={session.sessionId}
+                      disabled={!hasRecord || digestLoading !== null}
+                      aria-busy={digestLoading === session.sessionId ? "true" : undefined}
+                      onClick={() => {
+                        if (typeof props.onOpenDigest === "function") props.onOpenDigest(session.sessionId);
+                      }}
+                    >
+                      {digestLoading === session.sessionId ? (
+                        <>
+                          <Spinner />
+                          读取中…
+                        </>
+                      ) : (
+                        tr(props.t, "viewDigest", "查看摘要")
+                      )}
+                    </button>
+                    {session.backupAvailable ? (
+                      <button
+                        type="button"
+                        className="ac-button ac-button-small"
+                        data-action="restore-backup"
+                        data-session-id={session.sessionId}
+                        disabled={restoring !== null}
+                        aria-busy={restoring === session.sessionId ? "true" : undefined}
+                        onClick={() => {
+                          if (typeof props.onRestore === "function") props.onRestore(session.sessionId);
+                        }}
+                      >
+                        {restoring === session.sessionId ? (
+                          <>
+                            <Spinner />
+                            恢复中…
+                          </>
+                        ) : (
+                          "恢复备份"
+                        )}
+                      </button>
+                    ) : null}
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -1175,13 +1181,16 @@ function asStrings(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 }
 
-function DigestList(props: { readonly label: string; readonly items: unknown }): ReactNode {
+function DigestList(props: { readonly label: string; readonly items: unknown; readonly tone?: "todo" }): ReactNode {
   const items = asStrings(props.items);
   return (
-    <div className="ac-digest-section" data-digest-section={props.label}>
+    <section
+      className={`ac-digest-card${props.tone === "todo" ? " ac-digest-card-todo" : ""}`}
+      data-digest-section={props.label}
+    >
       <div className="ac-digest-label">{props.label}</div>
       {items.length === 0 ? (
-        <div className="ac-muted">（无）</div>
+        <div className="ac-muted ac-digest-empty">（无）</div>
       ) : (
         <ul className="ac-digest-list">
           {items.map((item, index) => (
@@ -1189,7 +1198,7 @@ function DigestList(props: { readonly label: string; readonly items: unknown }):
           ))}
         </ul>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -1255,72 +1264,85 @@ export function DigestModal(props: {
   const chain = (detail?.chain ?? []) as readonly ChainEntry[];
   const chainModel = [...chain].reverse().find((entry) => !!entry.model)?.model ?? null;
   const model = detail?.model ?? chainModel;
+  const title = digest?.title || detail?.title || sessionId;
   return (
-    <section className="ac-modal" role="dialog" aria-modal="true" aria-label="会话摘要" tabIndex={-1}>
-      <h3 className="ac-section-title">会话摘要</h3>
-      {error ? (
-        <div className="ac-inline-error ac-error-text" data-error="digest">
-          {`无法读取会话摘要：${error}`}
+    <section className="ac-modal ac-digest" role="dialog" aria-modal="true" aria-label="会话摘要" tabIndex={-1}>
+      <header className="ac-digest-header">
+        <div className="ac-digest-heading">
+          <h3 className="ac-digest-eyebrow">会话摘要</h3>
+          {title ? (
+            <div className="ac-digest-title">
+              <span>{title}</span>
+              {sessionId ? <span className="ac-muted ac-digest-id">{` #${sessionId.slice(0, 8)}`}</span> : null}
+            </div>
+          ) : null}
         </div>
-      ) : null}
-      {detail ? (
-        <>
-          <div className="ac-digest-title">
-            <span>{digest?.title || detail.title || sessionId}</span>
-            {sessionId ? <span className="ac-muted">{` #${sessionId.slice(0, 8)}`}</span> : null}
+      </header>
+      <div className="ac-digest-body">
+        {error ? (
+          <div className="ac-alert ac-alert-error" role="alert" data-error="digest">
+            {`无法读取会话摘要：${error}`}
           </div>
-          <div className="ac-digest-meta">
-            <div>{`级别/桶：${levelLabel(detail.level)} · ${detail.bucketKey ?? "—"}`}</div>
-            <div>{`模型：${model ? `${model.provider}/${model.model}` : "—"}`}</div>
-            {detail.fallback === "NO_MODEL" ? <div>当前为模型不可用时的 L1 无损兜底。</div> : null}
-            {detail.inputMeta ? (
-              <div>
-                {`摘要输入：${detail.inputMeta.source === "previous_digest" ? "上一级摘要" : "当前会话日志"} · 抽取 ${detail.inputMeta.extractedChars} 字符 · 实际发送 ${detail.inputMeta.sentChars} 字符 · ${detail.inputMeta.truncated ? "已裁剪" : "未裁剪"} · ${detail.inputMeta.chunks} 块`}
+        ) : null}
+        {detail ? (
+          <>
+            <div className="ac-digest-meta">
+              <div className="ac-meta-pill">{`级别/桶：${levelLabel(detail.level)} · ${detail.bucketKey ?? "—"}`}</div>
+              <div className="ac-meta-pill">{`模型：${model ? `${model.provider}/${model.model}` : "—"}`}</div>
+              {detail.fallback === "NO_MODEL" ? (
+                <div className="ac-meta-pill ac-meta-warn">当前为模型不可用时的 L1 无损兜底。</div>
+              ) : null}
+              {detail.inputMeta ? (
+                <div className="ac-meta-pill ac-meta-wide">
+                  {`摘要输入：${detail.inputMeta.source === "previous_digest" ? "上一级摘要" : "当前会话日志"} · 抽取 ${detail.inputMeta.extractedChars} 字符 · 实际发送 ${detail.inputMeta.sentChars} 字符 · ${detail.inputMeta.truncated ? "已裁剪" : "未裁剪"} · ${detail.inputMeta.chunks} 块`}
+                </div>
+              ) : null}
+              {detail.usage ? (
+                <div className="ac-meta-pill ac-meta-wide" data-usage="ai">{formatAiUsage(detail.usage)}</div>
+              ) : null}
+            </div>
+            {detail.error ? (
+              <div className="ac-alert ac-alert-error" role="alert" data-error="session">
+                {`失败错误：${detail.error.code}：${detail.error.message}`}
               </div>
             ) : null}
-            {detail.usage ? (
-              <div data-usage="ai">{formatAiUsage(detail.usage)}</div>
+            <section className="ac-digest-block" data-digest-section="summary">
+              <div className="ac-digest-label">摘要</div>
+              <p className="ac-digest-summary">{digest?.summary ? digest.summary : "（无）"}</p>
+            </section>
+            <div className="ac-digest-grid">
+              <DigestList label="要点" items={digest?.facts} />
+              <DigestList label="决策" items={digest?.decisions} />
+              <DigestList label="涉及文件" items={digest?.files} />
+              <DigestList label="偏好" items={digest?.preferences} />
+              <DigestList label="未完成" items={digest?.openItems} tone="todo" />
+            </div>
+            {detail.lastAttempt ? (
+              <div className="ac-digest-note" data-digest-section="last-attempt">
+                <div className="ac-digest-label">上次尝试</div>
+                <div>{`${detail.lastAttempt.action} · ${detail.lastAttempt.outcome} · 错误码：${detail.lastAttempt.code ?? "（无）"}`}</div>
+              </div>
             ) : null}
-          </div>
-          <div className="ac-digest-section" data-digest-section="summary">
-            <div className="ac-digest-label">摘要</div>
-            <div>{digest?.summary ? digest.summary : "（无）"}</div>
-          </div>
-          <DigestList label="要点" items={digest?.facts} />
-          <DigestList label="决策" items={digest?.decisions} />
-          <DigestList label="涉及文件" items={digest?.files} />
-          <DigestList label="偏好" items={digest?.preferences} />
-          <DigestList label="未完成" items={digest?.openItems} />
-          {detail.lastAttempt ? (
-            <div className="ac-digest-section" data-digest-section="last-attempt">
-              <div className="ac-digest-label">上次尝试</div>
-              <div>{`${detail.lastAttempt.action} · ${detail.lastAttempt.outcome} · 错误码：${detail.lastAttempt.code ?? "（无）"}`}</div>
-            </div>
-          ) : null}
-          {detail.error ? (
-            <div className="ac-error-text" data-error="session">
-              {`失败错误：${detail.error.code}：${detail.error.message}`}
-            </div>
-          ) : null}
-          <div className="ac-digest-section" data-digest-section="chain">
-            <div className="ac-digest-label">{`处理链（chain）`}</div>
-            {chain.length === 0 ? (
-              <div className="ac-muted">（无）</div>
-            ) : (
-              <ul className="ac-digest-list">
-                {chain.map((entry, index) => (
-                  <li key={`${entry.bucketKey}-${entry.at}-${index}`} data-reason={entry.reason} data-level={entry.level}>
-                    {`${levelLabel(entry.level)} · ${entry.bucketKey} · ${formatTime(entry.at)} · ${entry.reason}${
-                      entry.model ? ` · ${entry.model.provider}/${entry.model.model}` : ""
-                    }`}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </>
-      ) : null}
-      <div className="ac-action-row">
+            <section className="ac-digest-block" data-digest-section="chain">
+              <div className="ac-digest-label">{`处理链（chain）`}</div>
+              {chain.length === 0 ? (
+                <div className="ac-muted">（无）</div>
+              ) : (
+                <ul className="ac-chain-list">
+                  {chain.map((entry, index) => (
+                    <li key={`${entry.bucketKey}-${entry.at}-${index}`} data-reason={entry.reason} data-level={entry.level}>
+                      {`${levelLabel(entry.level)} · ${entry.bucketKey} · ${formatTime(entry.at)} · ${entry.reason}${
+                        entry.model ? ` · ${entry.model.provider}/${entry.model.model}` : ""
+                      }`}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </>
+        ) : null}
+      </div>
+      <footer className="ac-digest-footer">
         {detail && detail.level >= 2 ? (
           <button
             type="button"
@@ -1375,7 +1397,7 @@ export function DigestModal(props: {
         >
           {tr(props.t, "close", "关闭")}
         </button>
-      </div>
+      </footer>
     </section>
   );
 }
@@ -1583,15 +1605,16 @@ const PAGE_CSS = `
 .ac-version { margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--dsw-alias-label-secondary); }
 .ac-subtitle { margin: 4px 0 0; color: var(--dsw-alias-label-secondary); }
 .ac-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
-.ac-card { background: var(--dsw-alias-bg-layer-2); border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; padding: 12px; }
+.ac-card { min-width: 0; background: var(--dsw-alias-bg-layer-2); border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; padding: 12px; }
 .ac-card-label { color: var(--dsw-alias-label-secondary); font-size: 12px; }
-.ac-card-value { margin-top: 4px; font-size: 18px; font-weight: 600; color: var(--dsw-alias-label-primary); }
+.ac-card-value { margin-top: 4px; font-size: 18px; font-weight: 600; color: var(--dsw-alias-label-primary); overflow-wrap: anywhere; }
 .ac-card-pct { color: var(--dsw-alias-brand-primary); }
-.ac-card-sub { margin-top: 4px; color: var(--dsw-alias-label-secondary); font-size: 12px; }
+.ac-card-sub { margin-top: 4px; color: var(--dsw-alias-label-secondary); font-size: 12px; overflow-wrap: anywhere; }
 .ac-section-title { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: var(--dsw-alias-label-primary); }
-.ac-settings, .ac-actions, .ac-skipped, .ac-details, .ac-job, .ac-confirm, .ac-modal { border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; padding: 12px; background: var(--dsw-alias-bg-layer-2); }
+.ac-settings, .ac-actions, .ac-skipped, .ac-details, .ac-job, .ac-confirm { border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; padding: 12px; background: var(--dsw-alias-bg-layer-2); }
+.ac-details, .ac-candidates { container-type: inline-size; container-name: ac-table; }
 .ac-field { margin-bottom: 12px; display: flex; flex-direction: column; gap: 6px; }
-.ac-fieldset { border: 1px solid var(--dsw-alias-border-l2); border-radius: 6px; padding: 8px 12px; }
+.ac-fieldset { border: 1px solid var(--dsw-alias-border-l2); border-radius: 6px; padding: 8px 12px; min-width: 0; }
 .ac-field-label { font-weight: 600; color: var(--dsw-alias-label-primary); }
 .ac-select { max-width: 240px; padding: 4px 8px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 6px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); }
 .ac-hint, .ac-muted { color: var(--dsw-alias-label-secondary); font-size: 12px; }
@@ -1602,41 +1625,95 @@ const PAGE_CSS = `
 .ac-scan-progress { margin: 0 0 8px; color: var(--dsw-alias-label-secondary); font-size: 12px; }
 .ac-scan-summary { color: var(--dsw-alias-label-secondary); font-size: 12px; }
 .ac-confirm { margin: 8px 0 12px; }
-.ac-button { padding: 5px 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 6px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); cursor: pointer; }
+.ac-button { padding: 5px 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 6px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); cursor: pointer; white-space: nowrap; }
 .ac-button:disabled { opacity: 0.5; cursor: not-allowed; }
 .ac-spinner { display: inline-block; box-sizing: border-box; width: 12px; height: 12px; margin-right: 6px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -2px; opacity: 0.75; animation: ac-spin 0.8s linear infinite; }
 @keyframes ac-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .ac-spinner { animation-duration: 2.4s; } }
 .ac-button-primary { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); }
 .ac-button-small { padding: 2px 8px; font-size: 12px; }
+.ac-table-scroll { width: 100%; max-width: 100%; overflow-x: auto; }
 .ac-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-.ac-table th, .ac-table td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--dsw-alias-border-l2); vertical-align: top; }
-.ac-table th { color: var(--dsw-alias-label-secondary); font-weight: 600; }
+.ac-session-table, .ac-candidate-table { min-width: 780px; }
+.ac-table th, .ac-table td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--dsw-alias-border-l2); vertical-align: top; }
+.ac-table th { color: var(--dsw-alias-label-secondary); font-weight: 600; white-space: nowrap; }
+.ac-table td { overflow-wrap: anywhere; }
+.ac-table tbody tr:last-child td { border-bottom: none; }
+.ac-cell-nowrap { white-space: nowrap; }
+.ac-cell-actions { white-space: nowrap; }
+.ac-row-actions { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 6px; }
+.ac-session-title { overflow-wrap: anywhere; }
+.ac-session-id { overflow-wrap: anywhere; }
 .ac-warning { color: var(--dsw-alias-state-error-primary); }
 .ac-privacy { color: var(--dsw-alias-label-secondary); }
 .ac-confirm-count { color: var(--dsw-alias-label-primary); font-weight: 600; }
-.ac-banner { padding: 8px 12px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); margin-bottom: 6px; }
+.ac-banner { padding: 8px 12px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); margin-bottom: 6px; overflow-wrap: anywhere; }
 .ac-banner-error { color: var(--dsw-alias-state-error-primary); border-color: var(--dsw-alias-state-error-primary); }
 .ac-banner-warning { color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-brand-primary); }
-.ac-inline-error, .ac-error-text { color: var(--dsw-alias-state-error-primary); }
+.ac-inline-error, .ac-error-text { color: var(--dsw-alias-state-error-primary); overflow-wrap: anywhere; }
 .ac-empty { padding: 16px; text-align: center; color: var(--dsw-alias-label-secondary); border: 1px dashed var(--dsw-alias-border-l2); border-radius: 8px; }
 .ac-project { margin-top: 12px; }
-.ac-project-title { margin: 0; font-size: 13px; font-weight: 600; color: var(--dsw-alias-label-primary); }
-.ac-project-totals { color: var(--dsw-alias-label-secondary); font-size: 12px; margin: 2px 0 6px; }
-.ac-bucket { margin: 8px 0 8px 8px; }
-.ac-bucket-title { font-weight: 600; color: var(--dsw-alias-label-primary); margin-bottom: 4px; }
-.ac-job-items, .ac-skip-summary, .ac-digest-list { margin: 6px 0; padding-left: 18px; }
-.ac-digest-title { font-weight: 600; margin-bottom: 6px; }
-.ac-digest-meta { color: var(--dsw-alias-label-secondary); margin-bottom: 8px; }
-.ac-digest-section { margin-top: 8px; }
-.ac-digest-label { font-weight: 600; margin-bottom: 2px; }
+.ac-project-title { margin: 0; font-size: 13px; font-weight: 600; color: var(--dsw-alias-label-primary); overflow-wrap: anywhere; }
+.ac-project-totals { color: var(--dsw-alias-label-secondary); font-size: 12px; margin: 2px 0 6px; overflow-wrap: anywhere; }
+.ac-project-key { overflow-wrap: anywhere; }
+.ac-bucket { margin: 8px 0 8px 8px; min-width: 0; }
+.ac-bucket-title { font-weight: 600; color: var(--dsw-alias-label-primary); margin-bottom: 4px; overflow-wrap: anywhere; }
+.ac-job-items, .ac-skip-summary { margin: 6px 0; padding-left: 18px; overflow-wrap: anywhere; }
+.ac-job-items li, .ac-skip-summary li, .ac-skip-details li { overflow-wrap: anywhere; }
+.ac-job-totals, .ac-job-state { overflow-wrap: anywhere; }
 .ac-skip-summary { list-style: disc; }
 .ac-skip-details { margin-top: 6px; }
-.ac-modal { width: 100%; max-height: 100%; box-sizing: border-box; overflow-y: auto; border-color: var(--dsw-alias-brand-primary); box-shadow: var(--dsw-elevation-prominent, 0 8px 30px rgba(0, 0, 0, 0.18)); }
+.ac-digest-label { font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-secondary); margin-bottom: 4px; }
+.ac-digest-empty { font-size: 12px; }
+.ac-digest-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; align-items: start; }
+.ac-digest-card { min-width: 0; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; padding: 10px 12px; background: var(--dsw-alias-bg-layer-1); }
+.ac-digest-card-todo { border-color: var(--dsw-alias-border-l3); }
+.ac-digest-list { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px; }
+.ac-digest-list li { line-height: 1.55; overflow-wrap: anywhere; }
+.ac-digest-block { min-width: 0; }
+.ac-digest-summary { margin: 0; padding: 10px 12px; border-left: 3px solid var(--dsw-alias-brand-primary); border-radius: 6px; background: var(--dsw-alias-bg-module-platform); color: var(--dsw-alias-label-primary); line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ac-digest-note { border: 1px dashed var(--dsw-alias-border-l3); border-radius: 8px; padding: 8px 12px; font-size: 12px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
+.ac-chain-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.ac-chain-list li { padding: 6px 10px; border-radius: 6px; background: var(--dsw-alias-bg-module-platform); color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }
+.ac-alert { padding: 8px 12px; border-radius: 8px; font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }
+.ac-alert-error { color: var(--dsw-alias-state-error-primary); background: var(--dsw-alias-interactive-bg-hover-danger); border: 1px solid var(--dsw-alias-border-l3); }
+.ac-modal { width: 100%; max-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; margin: 0; padding: 0; border: 1px solid var(--dsw-alias-border-l3); border-radius: 12px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); box-shadow: var(--dsw-elevation-prominent, 0 12px 40px rgba(0, 0, 0, 0.18)); }
 .ac-modal:focus { outline: none; }
 .ac-modal-overlay { position: fixed; inset: 0; z-index: 1100; display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box; }
 .ac-modal-mask { position: absolute; inset: 0; background: var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, 0.24)); backdrop-filter: var(--dsw-mask-blur, none); }
-.ac-modal-frame { position: relative; z-index: 1; display: flex; flex-direction: column; width: min(680px, 100%); max-height: min(80vh, 760px); min-height: 0; }
+.ac-modal-frame { position: relative; z-index: 1; display: flex; flex-direction: column; width: min(760px, 100%); max-height: min(86vh, 880px); min-height: 0; }
+.ac-digest-header { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 22px 12px; border-bottom: 1px solid var(--dsw-alias-border-l1); }
+.ac-digest-heading { min-width: 0; }
+.ac-digest-eyebrow { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.02em; color: var(--dsw-alias-label-secondary); }
+.ac-digest-title { margin-top: 4px; font-size: 17px; font-weight: 600; line-height: 1.4; color: var(--dsw-alias-label-primary); overflow-wrap: anywhere; }
+.ac-digest-id { font-weight: 400; font-size: 12px; }
+.ac-digest-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 16px 22px 18px; display: flex; flex-direction: column; gap: 14px; overflow-wrap: anywhere; overscroll-behavior: contain; }
+.ac-digest-meta { display: flex; flex-wrap: wrap; gap: 6px; }
+.ac-meta-pill { max-width: 100%; padding: 4px 9px; border-radius: 6px; background: var(--dsw-alias-bg-module-platform); color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }
+.ac-meta-wide { flex: 1 1 100%; }
+.ac-meta-warn { color: var(--dsw-alias-state-warn-label); }
+.ac-digest-footer { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; padding: 12px 22px; border-top: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-2); border-radius: 0 0 12px 12px; }
+
+@container ac-table (max-width: 799px) {
+  .ac-table { min-width: 0; }
+  .ac-table-scroll { overflow-x: visible; }
+  .ac-table, .ac-table tbody, .ac-table tr, .ac-table td { display: block; width: auto; }
+  .ac-table thead { display: none; }
+  .ac-table tr { border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; padding: 8px 10px; margin: 8px 0; background: var(--dsw-alias-bg-layer-2); }
+  .ac-table td { border: none; padding: 3px 0; display: flex; gap: 8px; align-items: baseline; white-space: normal; text-align: left; }
+  .ac-table td::before { content: attr(data-label); flex: 0 0 76px; color: var(--dsw-alias-label-secondary); font-size: 12px; font-weight: 400; }
+  .ac-table td.ac-cell-session { display: block; padding-bottom: 4px; }
+  .ac-table td.ac-cell-session::before { content: none; }
+  .ac-table td.ac-cell-session .ac-session-title { font-weight: 600; }
+  .ac-table td.ac-cell-session .ac-session-id { display: block; margin-left: 0; }
+  .ac-table td.ac-cell-actions::before { content: none; }
+  .ac-table td.ac-cell-actions { padding-top: 6px; white-space: normal; }
+  .ac-table td.ac-cell-nowrap { white-space: normal; }
+}
+@media (max-width: 767px) {
+  .ac-modal-overlay { padding: 12px; }
+  .ac-modal-frame { max-height: calc(100vh - 24px); }
+}
 `;
 
 // ---------------------------------------------------------------------------

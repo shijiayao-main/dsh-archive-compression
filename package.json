@@ -1,6 +1,6 @@
 {
   "name": "dsh-archive-compression",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Compress archived DeepSeek Harness sessions by project and time bucket with AI digests.",
   "type": "module",
   "license": "Apache-2.0",

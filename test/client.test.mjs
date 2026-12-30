@@ -560,6 +560,9 @@ test("DigestModal: digest lists with （无）, chain, model/level, error and di
   assert.ok(html.includes("initial"));
   assert.equal((html.match(/（无）/g) ?? []).length >= 3, true, "empty decisions/preferences/… lists render （无）");
   assert.ok(html.includes("关闭"));
+  assert.ok(html.includes('class="ac-digest-body"'), "digest content scrolls inside a fixed header/footer shell");
+  assert.ok(html.includes('class="ac-digest-grid"'), "digest lists are grouped into cards");
+  assert.ok(html.includes('class="ac-digest-footer"'), "action buttons stay pinned to the dialog footer");
   const failed = render(C.DigestModal, { detail: detailFixture({ error: { code: "RATE_LIMIT", message: "限流", at: NOW } }) });
   assert.ok(failed.includes("失败错误：RATE_LIMIT：限流"));
   const digestError = render(C.DigestModal, { digestError: "boom" });
@@ -617,6 +620,9 @@ test("DetailsBlock: project -> bucket -> session rows with state/level/bytes/vie
   assert.ok(html.includes("RATE_LIMIT"));
   assert.ok(html.includes("查看摘要"));
   assert.match(html, /data-session-id="sess-bbbb2222"[^]*?data-action="open-digest"[^>]*disabled/);
+  assert.ok(html.includes('class="ac-table-scroll"'), "session table scrolls horizontally instead of squeezing columns");
+  assert.ok(html.includes('data-label="操作"'), "cells carry labels for the narrow card layout");
+  assert.ok(html.includes('class="ac-row-actions"'), "action buttons stay in a nowrap row");
 });
 
 test("DetailsBlock: digest and restore actions show loading and block repeated clicks", () => {
@@ -685,7 +691,8 @@ test("ArchiveCompressionView: digest opens as a fixed overlay modal, and the pag
   assert.ok(html.includes('aria-modal="true"'));
   assert.match(html, /\.ac-modal-overlay\s*\{[^}]*position:\s*fixed/);
   assert.match(html, /\.ac-modal-overlay\s*\{[^}]*z-index:/);
-  assert.match(html, /\.ac-modal\s*\{[^}]*overflow-y:\s*auto/);
+  assert.match(html, /\.ac-modal\s*\{[^}]*display:\s*flex/);
+  assert.match(html, /\.ac-digest-body\s*\{[^}]*overflow-y:\s*auto/);
 });
 
 // ---------------------------------------------------------------------------
