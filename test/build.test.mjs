@@ -35,7 +35,7 @@ function hashTree(dir) {
 
 test("manifest: name/version/license/type/main/exports/dsh/engines/scripts/peerDependencies", () => {
   assert.equal(manifest.name, "dsh-archive-compression");
-  assert.equal(manifest.version, "0.2.2");
+  assert.equal(manifest.version, "0.3.0");
   assert.equal(manifest.license, "Apache-2.0");
   assert.equal(manifest.type, "module");
   assert.equal(manifest.icon, "icon.svg");
@@ -47,8 +47,8 @@ test("manifest: name/version/license/type/main/exports/dsh/engines/scripts/peerD
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json",
   });
-  assert.deepEqual(manifest.files, ["lib", "locale", "icon.svg", "cordis.patch.yml", "README.md", "LICENSE", "NOTICE"]);
-  assert.equal(manifest.files.length, 7);
+  assert.deepEqual(manifest.files, ["lib", "locale", "icon.svg", "cordis.patch.yml", "README.md", "LICENSE", "NOTICE", "docs"]);
+  assert.equal(manifest.files.length, 8);
   assert.deepEqual(manifest.engines, { node: "^22.19.0 || >=24.0.0", dsh: ">=0.4.0-rc.1 <0.5.0-0" });
   assert.deepEqual(manifest.dsh, {
     manifestVersion: 1,
@@ -80,7 +80,7 @@ test("manifest: name/version/license/type/main/exports/dsh/engines/scripts/peerD
 test("files whitelist excludes process dirs and never includes src/test/scripts/dotfiles", () => {
   for (const entry of manifest.files) {
     assert.ok(!entry.startsWith("."), `${entry} must not start with a dot`);
-    assert.ok(!/^(src|test|scripts|docs|node_modules|pnpm-store|\.swarm|\.expert-team|\.scratch)(\/|$)/.test(entry), `${entry} must not be a process/source dir`);
+    assert.ok(!/^(src|test|scripts|node_modules|pnpm-store|\.swarm|\.expert-team|\.scratch)(\/|$)/.test(entry), `${entry} must not be a process/source dir`);
     assert.ok(!["pnpm-lock.yaml", "package.json", "tsconfig.json", "pnpm-workspace.yaml", "node_modules", "pnpm-store"].includes(entry));
   }
   assert.ok(!manifest.files.includes("src"));
@@ -90,6 +90,37 @@ test("files whitelist excludes process dirs and never includes src/test/scripts/
   const gitignore = readFileSync(join(ROOT, ".gitignore"), "utf8");
   for (const line of ["node_modules/", "pnpm-store/", "*.tgz", ".dsh-archive-compression-build-*", ".swarm/", ".expert-team/", ".scratch/", "*.log"]) {
     assert.ok(gitignore.includes(line), `.gitignore includes ${line}`);
+  }
+});
+
+test("localized metadata: three locales share keys, declare meta.detail, and named detail docs exist", () => {
+  const locales = ["zh", "en", "ja"];
+  const flatten = (value, prefix = "") => {
+    const out = [];
+    for (const [key, inner] of Object.entries(value)) {
+      const next = prefix ? `${prefix}.${key}` : key;
+      if (inner && typeof inner === "object" && !Array.isArray(inner)) out.push(...flatten(inner, next));
+      else out.push(next);
+    }
+    return out.sort();
+  };
+  const flat = locales.map((name) => {
+    const data = JSON.parse(readFileSync(join(ROOT, `locale/${name}.json`), "utf8"));
+    assert.ok(data.meta && typeof data.meta.title === "string" && data.meta.title.length > 0);
+    assert.ok(typeof data.meta.description === "string" && data.meta.description.length > 0);
+    assert.ok(typeof data.meta.detail === "string", `${name} declares meta.detail`);
+    assert.ok(existsSync(join(ROOT, data.meta.detail)), `${name} meta.detail exists: ${data.meta.detail}`);
+    return flatten(data);
+  });
+  for (const other of flat.slice(1)) assert.deepEqual(other, flat[0]);
+  assert.ok(manifest.files.includes("docs"), "docs are packaged for the plugin detail page");
+  assert.ok(existsSync(join(ROOT, "docs/screenshots/overview.png")));
+  for (const file of ["README.md", "README.zh-CN.md", "README.ja.md"]) {
+    assert.ok(existsSync(join(ROOT, file)), `${file} exists`);
+  }
+  for (const name of ["install", "usage", "compression", "auto-archive", "ai-digest", "privacy", "recovery", "reference", "limits", "verification", "development", "appendix-a"]) {
+    assert.ok(existsSync(join(ROOT, "docs/en", `${name}.md`)), `docs/en/${name}.md exists`);
+    assert.ok(existsSync(join(ROOT, "docs/zh-CN", `${name}.md`)), `docs/zh-CN/${name}.md exists`);
   }
 });
 

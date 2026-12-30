@@ -23,11 +23,11 @@ async function fileExists(relativePath) {
 
 const manifest = JSON.parse(await readFile(resolve(root, "package.json"), "utf8"));
 check(manifest.name === "dsh-archive-compression", `package.json name 应为 dsh-archive-compression（实际 ${manifest.name}）`);
-check(manifest.version === "0.2.2", `package.json version 应为 0.2.2（实际 ${manifest.version}）`);
+check(manifest.version === "0.3.0", `package.json version 应为 0.3.0（实际 ${manifest.version}）`);
 check(manifest.license === "Apache-2.0", `license 应为 Apache-2.0（实际 ${manifest.license}）`);
 check(manifest.type === "module", "type 应为 module");
 check(manifest.main === "lib/index.js", "main 应为 lib/index.js");
-const expectedFiles = ["lib", "locale", "icon.svg", "cordis.patch.yml", "README.md", "LICENSE", "NOTICE"];
+const expectedFiles = ["lib", "locale", "icon.svg", "cordis.patch.yml", "README.md", "LICENSE", "NOTICE", "docs"];
 check(Array.isArray(manifest.files) && JSON.stringify(manifest.files) === JSON.stringify(expectedFiles), `files 必须精确为 ${JSON.stringify(expectedFiles)}`);
 check(manifest.engines?.dsh === ">=0.4.0-rc.1 <0.5.0-0", "engines.dsh 必须为 >=0.4.0-rc.1 <0.5.0-0");
 check(manifest.engines?.node === "^22.19.0 || >=24.0.0", "engines.node 必须为 ^22.19.0 || >=24.0.0");
@@ -48,11 +48,32 @@ const requiredFiles = [
   "cordis.patch.yml",
   "locale/zh.json",
   "locale/en.json",
+  "locale/ja.json",
   "icon.svg",
   "package.json",
+  "docs/DETAIL.md",
+  "docs/DETAIL.zh.md",
+  "docs/DETAIL.ja.md",
 ];
 for (const relativePath of requiredFiles) {
   check(await fileExists(relativePath), `缺少发布文件：${relativePath}`);
+}
+
+const localeFiles = ["locale/zh.json", "locale/en.json", "locale/ja.json"];
+for (const relativePath of localeFiles) {
+  if (!(await fileExists(relativePath))) continue;
+  let meta = {};
+  try {
+    meta = JSON.parse(await readFile(resolve(root, relativePath), "utf8")).meta ?? {};
+  } catch {
+    meta = {};
+  }
+  check(typeof meta.title === "string" && meta.title.trim().length > 0, `${relativePath} 缺少 meta.title`);
+  check(typeof meta.description === "string" && meta.description.trim().length > 0, `${relativePath} 缺少 meta.description`);
+  check(
+    typeof meta.detail === "string" && (await fileExists(meta.detail)),
+    `${relativePath} 的 meta.detail 必须指向存在的 Markdown 文档（实际 ${String(meta.detail)}）`,
+  );
 }
 
 if (await fileExists("lib/client.js")) {

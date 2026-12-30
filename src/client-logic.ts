@@ -18,6 +18,7 @@ import {
   type SkippedSession,
   type StatusResponse,
 } from "./contracts";
+import { tr, zh, type Translate } from "./client-i18n";
 
 // ---------------------------------------------------------------------------
 // 固定字面量
@@ -32,47 +33,51 @@ export const SETTINGS_SAVE_ERROR = "保存失败，请重试";
 /** 表单配置值非法提示（逐字，见 design §2.1）。 */
 export const INVALID_SETTINGS_MESSAGE = "配置值无效，已按默认值显示";
 
-/** 级别标签（design §8.5）。 */
+/** 级别标签（zh 源语言；其余语言走字典）。 */
 export const LEVEL_LABELS: Record<Level, string> = {
-  0: "L0 未处理",
-  1: "L1 日桶·无损",
-  2: "L2 周桶·轻摘要",
-  3: "L3 月桶·中摘要",
-  4: "L4 季桶·重摘要",
-  5: "L5 年桶·极简",
+  0: zh["level.0"],
+  1: zh["level.1"],
+  2: zh["level.2"],
+  3: zh["level.3"],
+  4: zh["level.4"],
+  5: zh["level.5"],
 };
 
-/** 跳过原因中文标签（design §8.4，含候选阻塞原因 NO_MODEL 与记录提示 NO_GAIN）。 */
+/** 跳过原因源语言标签（含候选阻塞原因 NO_MODEL 与记录提示 NO_GAIN）。 */
 export const SKIP_REASON_LABELS: Record<string, string> = {
-  LIVE: "会话正在运行或已打开",
-  MISSING_LOG: "归档记录存在但日志缺失",
-  FORMAT_UNSUPPORTED: "存储格式不受支持（仅支持 v4 zstd JSONL）",
-  VERSION_UNSUPPORTED: "会话格式版本不是 v4",
-  SEEDED: "Fork 派生的 seeded 会话（保护血缘）",
-  ORIGIN_UNSUPPORTED: "子代理/支线等非主会话（v1 跳过）",
-  DELEGATION_UNSUPPORTED: "子代理/委派会话",
-  RECOVERY_REQUIRED: "上次改写待恢复，已阻断",
-  NO_METADATA: "缺少可信的最近提示时间",
-  BLANK: "空会话",
-  NO_PROJECT: "无法确定所属项目",
-  EMPTY_CONTENT: "无可压缩内容",
-  TOO_RECENT: "归档不足 1 天（L0 不处理）",
-  UP_TO_DATE: "已是最新压缩状态",
-  NO_GAIN: "压缩后不会更小，已跳过",
-  NO_MODEL: "未配置模型路由",
+  LIVE: zh["skip.LIVE"],
+  MISSING_LOG: zh["skip.MISSING_LOG"],
+  FORMAT_UNSUPPORTED: zh["skip.FORMAT_UNSUPPORTED"],
+  VERSION_UNSUPPORTED: zh["skip.VERSION_UNSUPPORTED"],
+  SEEDED: zh["skip.SEEDED"],
+  ORIGIN_UNSUPPORTED: zh["skip.ORIGIN_UNSUPPORTED"],
+  DELEGATION_UNSUPPORTED: zh["skip.DELEGATION_UNSUPPORTED"],
+  RECOVERY_REQUIRED: zh["skip.RECOVERY_REQUIRED"],
+  NO_METADATA: zh["skip.NO_METADATA"],
+  BLANK: zh["skip.BLANK"],
+  NO_PROJECT: zh["skip.NO_PROJECT"],
+  EMPTY_CONTENT: zh["skip.EMPTY_CONTENT"],
+  TOO_RECENT: zh["skip.TOO_RECENT"],
+  UP_TO_DATE: zh["skip.UP_TO_DATE"],
+  NO_GAIN: zh["skip.NO_GAIN"],
+  NO_MODEL: zh["skip.NO_MODEL"],
 };
 
-/** 级别 → 中文标签；未知值退化为 `L<n>`。 */
-export function levelLabel(level: number | string | null | undefined): string {
+/** 级别 → 本地化标签；未知值退化为 `L<n>`。 */
+export function levelLabel(level: number | string | null | undefined, t?: Translate): string {
   const key = typeof level === "number" ? level : Number(level);
-  if (Number.isInteger(key) && key >= 0 && key <= 5) return LEVEL_LABELS[key as Level];
+  if (Number.isInteger(key) && key >= 0 && key <= 5) {
+    return tr(t, `level.${key}` as "level.0", undefined, LEVEL_LABELS[key as Level]);
+  }
   return `L${String(level ?? 0)}`;
 }
 
-/** 跳过原因 → 中文标签；未知原因原样返回。 */
-export function skipReasonLabel(reason: string | null | undefined): string {
+/** 跳过原因 → 本地化标签；未知原因原样返回。 */
+export function skipReasonLabel(reason: string | null | undefined, t?: Translate): string {
   if (reason === null || reason === undefined) return "";
-  return SKIP_REASON_LABELS[reason] ?? String(reason);
+  const fallback = SKIP_REASON_LABELS[reason];
+  if (fallback === undefined) return String(reason);
+  return tr(t, `skip.${reason}` as "skip.LIVE", undefined, fallback);
 }
 
 // ---------------------------------------------------------------------------
@@ -404,7 +409,16 @@ export interface ArchivePageState {
   settingsError: string | null;
   notice: string | null;
   sweeping: boolean;
+  /** 以下为本地化 key/参数：与上面的源语言文字并存，界面优先按当前语言渲染。 */
+  errorKey?: string | null;
+  errorParams?: MessageParams | null;
+  digestErrorKey?: string | null;
+  settingsErrorKey?: string | null;
+  noticeKey?: string | null;
+  noticeParams?: MessageParams | null;
 }
+
+export type MessageParams = Readonly<Record<string, string | number>>;
 
 export interface ArchivePageFormSnapshot {
   readonly status?: string;
@@ -485,6 +499,32 @@ function errorMessage(err: unknown): string {
   return String(err ?? "未知错误");
 }
 
+/** 控制器内部错误（源语言文字）→ 字典 key；未知消息（如 Host message）保持原样。 */
+const INTERNAL_ERROR_KEYS: Record<string, string> = {
+  "请先选择要压缩的会话": "error.selectFirst",
+  "确认计划已变化，请重新扫描后再确认": "error.planChanged",
+  "缺少会话 ID": "error.missingSessionId",
+  "摘要请求失败": "error.digestFailed",
+  "摘要响应缺少 session": "error.digestMissing",
+  "配置表单不可用": "error.formUnavailable",
+  "压缩请求失败": "error.runFailed",
+  "重新摘要请求失败": "error.redigestFailed",
+  "恢复备份失败": "error.restoreFailed",
+  "自动归档检查失败": "error.sweepFailed",
+  "fetch 不可用": "error.fetchUnavailable",
+  "扫描失败": "error.scanFailed",
+  "无法读取归档压缩状态": "error.statusFailed",
+};
+
+export function errorKeyOf(message: string | null | undefined): string | null {
+  if (!message) return null;
+  return Object.prototype.hasOwnProperty.call(INTERNAL_ERROR_KEYS, message) ? INTERNAL_ERROR_KEYS[message] : null;
+}
+
+function errorPatch(message: string): Partial<ArchivePageState> {
+  return { error: message, errorKey: errorKeyOf(message), errorParams: null };
+}
+
 function createInitialState(): ArchivePageState {
   return {
     phase: "loading",
@@ -506,6 +546,12 @@ function createInitialState(): ArchivePageState {
     settingsError: null,
     notice: null,
     sweeping: false,
+    errorKey: null,
+    errorParams: null,
+    digestErrorKey: null,
+    settingsErrorKey: null,
+    noticeKey: null,
+    noticeParams: null,
   };
 }
 
@@ -648,11 +694,19 @@ export function createArchivePageController(options: ArchivePageControllerOption
       if (pendingCacheValidation) {
         pendingCacheValidation = false;
         if (state.scan !== null && (scanStatusKey === null || scanStatusKeyOf(status) !== scanStatusKey)) {
-          clearScan({ notice: "归档状态或配置已变化，上次的扫描预览已失效，请重新扫描预览。" });
+          clearScan({
+            notice: "归档状态或配置已变化，上次的扫描预览已失效，请重新扫描预览。",
+            noticeKey: "notice.scanInvalidated",
+            noticeParams: null,
+          });
         }
       }
       if (state.scan !== null && status.job?.state === "running") {
-        clearScan({ notice: "压缩任务运行中；完成后请重新扫描预览。" });
+        clearScan({
+          notice: "压缩任务运行中；完成后请重新扫描预览。",
+          noticeKey: "notice.runInProgress",
+          noticeParams: null,
+        });
       }
       if (state.polling) {
         const job = status.job;
@@ -661,7 +715,7 @@ export function createArchivePageController(options: ArchivePageControllerOption
       return status;
     } catch (err) {
       if (disposed) return null;
-      setState({ phase: "error", error: errorMessage(err) });
+      setState({ phase: "error", ...errorPatch(errorMessage(err)) });
       return null;
     }
   };
@@ -711,7 +765,7 @@ export function createArchivePageController(options: ArchivePageControllerOption
     if (disposed || state.scanning) return null;
     // 扫描会读取并解码每个归档会话日志，可能耗时数十秒；期间给按钮一个进行中状态并阻止重复提交。
     // 重新扫描期间先收起旧确认框，避免用户对着即将过期的计划点确认。
-    setState({ scanning: true, error: null, confirmOpen: false });
+    setState({ scanning: true, error: null, errorKey: null, confirmOpen: false });
     try {
       const data = await fetchJson(API_PATHS.scan, { method: "POST", body: {} });
       if (disposed) return null;
@@ -732,15 +786,18 @@ export function createArchivePageController(options: ArchivePageControllerOption
         scanning: false,
         error: null,
         notice: omitted > 0 ? `候选超过单次上限 ${MAX_BATCH} 个，已先选中前 ${MAX_BATCH} 个；处理完成后请重新扫描处理剩余会话。` : null,
+        noticeKey: omitted > 0 ? "notice.candidateLimit" : null,
+        noticeParams: omitted > 0 ? { max: MAX_BATCH } : null,
         confirmOpen: false,
         digest: null,
         digestError: null,
+        digestErrorKey: null,
       });
       syncScanCache();
       return response;
     } catch (err) {
       if (disposed) return null;
-      setState({ scanning: false, error: errorMessage(err) });
+      setState({ scanning: false, ...errorPatch(errorMessage(err)) });
       return null;
     }
   };
@@ -751,16 +808,24 @@ export function createArchivePageController(options: ArchivePageControllerOption
     if (selected.has(id)) {
       selected.delete(id);
       // 确认框打开时取消到 0 个，顺带收起确认框，避免出现“开始压缩”禁用但确认按钮还亮着的状态。
-      setState(selected.size === 0 ? { selected, confirmOpen: false, notice: null } : { selected, notice: null });
+      setState(
+        selected.size === 0
+          ? { selected, confirmOpen: false, notice: null, noticeKey: null, noticeParams: null }
+          : { selected, notice: null, noticeKey: null, noticeParams: null },
+      );
       syncScanCache();
       return;
     }
     if (selected.size >= MAX_BATCH) {
-      setState({ notice: `单次最多处理 ${MAX_BATCH} 个会话；请先处理已选会话，再重新扫描选择剩余项。` });
+      setState({
+        notice: `单次最多处理 ${MAX_BATCH} 个会话；请先处理已选会话，再重新扫描选择剩余项。`,
+        noticeKey: "notice.batchLimit",
+        noticeParams: { max: MAX_BATCH },
+      });
       return;
     }
     selected.add(id);
-    setState({ selected, notice: null });
+    setState({ selected, notice: null, noticeKey: null, noticeParams: null });
     syncScanCache();
   };
 
@@ -788,14 +853,14 @@ export function createArchivePageController(options: ArchivePageControllerOption
         : null;
     });
     if (sessionIds.length === 0) {
-      setState({ error: "请先选择要压缩的会话" });
+      setState({ ...errorPatch("请先选择要压缩的会话") });
       return false;
     }
     if (plan.some((entry) => entry === null)) {
-      setState({ error: "确认计划已变化，请重新扫描后再确认" });
+      setState({ ...errorPatch("确认计划已变化，请重新扫描后再确认") });
       return false;
     }
-    setState({ starting: true, error: null });
+    setState({ starting: true, error: null, errorKey: null });
     try {
       const data = await fetchJson(API_PATHS.run, {
         method: "POST",
@@ -813,6 +878,8 @@ export function createArchivePageController(options: ArchivePageControllerOption
         confirmOpen: false,
         error: null,
         notice: "压缩任务已启动，完成后请重新扫描预览。",
+        noticeKey: "notice.runStarted",
+        noticeParams: null,
         scan: null,
         selected: new Set<string>(),
       });
@@ -821,7 +888,7 @@ export function createArchivePageController(options: ArchivePageControllerOption
       return true;
     } catch (err) {
       if (disposed) return false;
-      setState({ starting: false, error: errorMessage(err) });
+      setState({ starting: false, ...errorPatch(errorMessage(err)) });
       return false;
     }
   };
@@ -829,7 +896,7 @@ export function createArchivePageController(options: ArchivePageControllerOption
   const forceRedigest = async (sessionId: string): Promise<boolean> => {
     if (disposed || typeof sessionId !== "string" || !sessionId) return false;
     if (state.redigesting !== null || state.restoring !== null || state.starting) return false;
-    setState({ redigesting: sessionId, error: null });
+    setState({ redigesting: sessionId, error: null, errorKey: null });
     try {
       const data = await fetchJson(API_PATHS.run, {
         method: "POST",
@@ -856,7 +923,7 @@ export function createArchivePageController(options: ArchivePageControllerOption
       return true;
     } catch (err) {
       if (disposed) return false;
-      setState({ redigesting: null, error: errorMessage(err) });
+      setState({ redigesting: null, ...errorPatch(errorMessage(err)) });
       return false;
     }
   };
@@ -864,7 +931,7 @@ export function createArchivePageController(options: ArchivePageControllerOption
   const restoreBackup = async (sessionId: string): Promise<boolean> => {
     if (disposed || typeof sessionId !== "string" || !sessionId) return false;
     if (state.restoring !== null || state.redigesting !== null || state.starting) return false;
-    setState({ restoring: sessionId, error: null });
+    setState({ restoring: sessionId, error: null, errorKey: null });
     try {
       const data = await fetchJson(API_PATHS.restore, {
         method: "POST",
@@ -880,6 +947,8 @@ export function createArchivePageController(options: ArchivePageControllerOption
         restoring: null,
         error: null,
         notice: "已恢复备份；请重新扫描以刷新状态。",
+        noticeKey: "notice.restored",
+        noticeParams: null,
         digest: null,
         digestError: null,
         scan: null,
@@ -891,14 +960,14 @@ export function createArchivePageController(options: ArchivePageControllerOption
       return true;
     } catch (err) {
       if (disposed) return false;
-      setState({ restoring: null, error: errorMessage(err) });
+      setState({ restoring: null, ...errorPatch(errorMessage(err)) });
       return false;
     }
   };
 
   const runSweepNow = async (): Promise<boolean> => {
     if (disposed) return false;
-    setState({ sweeping: true, notice: null });
+    setState({ sweeping: true, notice: null, noticeKey: null, noticeParams: null });
     try {
       const data = await fetchJson(API_PATHS.sweep, {
         method: "POST",
@@ -912,12 +981,18 @@ export function createArchivePageController(options: ArchivePageControllerOption
       const archived = Array.isArray(result?.archived) ? result.archived.length : 0;
       const skipped = Array.isArray(result?.skipped) ? result.skipped.length : 0;
       const aborted = result?.aborted ? `，中止原因：${result.aborted}` : "";
-      setState({ error: null, notice: `自动归档检查完成：新归档 ${archived} 个，跳过 ${skipped} 个${aborted}。` });
+      setState({
+        error: null,
+        errorKey: null,
+        notice: `自动归档检查完成：新归档 ${archived} 个，跳过 ${skipped} 个${aborted}。`,
+        noticeKey: result?.aborted ? "notice.sweepCompleteAborted" : "notice.sweepComplete",
+        noticeParams: { archived, skipped, reason: result?.aborted ?? "" },
+      });
       await loadStatusFresh();
       return true;
     } catch (err) {
       if (disposed) return false;
-      setState({ error: errorMessage(err) });
+      setState({ ...errorPatch(errorMessage(err)) });
       return false;
     } finally {
       if (!disposed) setState({ sweeping: false });
@@ -927,7 +1002,7 @@ export function createArchivePageController(options: ArchivePageControllerOption
   const openDigest = async (id: string): Promise<SessionDetail | null> => {
     if (disposed || state.digestLoading !== null) return null;
     if (typeof id !== "string" || !id) {
-      setState({ digest: null, digestError: "缺少会话 ID" });
+      setState({ digest: null, digestError: "缺少会话 ID", digestErrorKey: "error.missingSessionId" });
       return null;
     }
     setState({ digestLoading: id, digestError: null });
@@ -940,18 +1015,19 @@ export function createArchivePageController(options: ArchivePageControllerOption
       const body = data as { session?: SessionDetail; detail?: SessionDetail };
       const detail = body.session ?? body.detail;
       if (!detail) throw new Error("摘要响应缺少 session");
-      setState({ digestLoading: null, digest: { sessionId: id, detail }, digestError: null });
+      setState({ digestLoading: null, digest: { sessionId: id, detail }, digestError: null, digestErrorKey: null });
       return detail;
     } catch (err) {
       if (disposed) return null;
-      setState({ digestLoading: null, digest: null, digestError: errorMessage(err) });
+      const message = errorMessage(err);
+      setState({ digestLoading: null, digest: null, digestError: message, digestErrorKey: errorKeyOf(message) });
       return null;
     }
   };
 
   const closeDigest = (): void => {
     if (disposed) return;
-    setState({ digest: null, digestError: null });
+    setState({ digest: null, digestError: null, digestErrorKey: null });
   };
 
   const setSetting = async (field: string, value: unknown): Promise<boolean> => {
@@ -962,10 +1038,10 @@ export function createArchivePageController(options: ArchivePageControllerOption
       const result = await form.set(field, value);
       if (disposed) return false;
       if (result === false) {
-        setState({ saving: false, settingsError: SETTINGS_SAVE_ERROR });
+        setState({ saving: false, settingsError: SETTINGS_SAVE_ERROR, settingsErrorKey: "saveFailed" });
         return false;
       }
-      setState({ saving: false, settingsError: null });
+      setState({ saving: false, settingsError: null, settingsErrorKey: null });
       // 设置变更会改变服务端 disabled/llm 等状态；清掉旧扫描并立即刷新，避免按钮被旧状态锁死。
       await loadStatusFresh();
       if (disposed) return false;
@@ -973,7 +1049,7 @@ export function createArchivePageController(options: ArchivePageControllerOption
       return true;
     } catch {
       if (disposed) return false;
-      setState({ saving: false, settingsError: SETTINGS_SAVE_ERROR });
+      setState({ saving: false, settingsError: SETTINGS_SAVE_ERROR, settingsErrorKey: "saveFailed" });
       return false;
     }
   };

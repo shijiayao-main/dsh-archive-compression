@@ -182,9 +182,10 @@ test("apply(ctx): registers locale, configForms.get('archive-compression'), sett
   bundle.exports.apply(ctx);
   assert.deepEqual(calls.configForms, ["archive-compression"]);
   assert.ok(calls.effects.includes("archive-compression: locale"));
+  assert.equal(calls.effects.filter((label) => label === "archive-compression: locale").length, 1);
   assert.equal(calls.locale.length, 1);
   assert.equal(calls.locale[0].namespace, "archiveCompression");
-  assert.deepEqual(Object.keys(calls.locale[0].dictionaries).sort(), ["en", "zh"]);
+  assert.deepEqual(Object.keys(calls.locale[0].dictionaries).sort(), ["en", "ja", "zh"]);
   assert.deepEqual(calls.injected, ["settings.section", "settings.section.icon", "main", "sidebar.panellist"]);
   const section = calls.registered.find((entry) => entry.spec.name === "settings.section");
   const icon = calls.registered.find((entry) => entry.spec.name === "settings.section.icon");
@@ -222,15 +223,19 @@ test("ArchiveCompressionPanel: top-level panel renders the archive page inside t
   assert.ok(html.includes("归档压缩"));
 });
 
-test("zh/en key parity: embedded dictionaries and locale/*.json files", () => {
-  const { zh, en } = bundle.exports;
-  assert.ok(zh && en);
-  assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
-  for (const file of ["locale/zh.json", "locale/en.json"]) {
+test("locale parity: zh/en/ja dictionaries and locale/*.json metadata files", () => {
+  const { zh, en, ja } = bundle.exports;
+  assert.ok(zh && en && ja);
+  assert.equal(bundle.exports.zhHant, undefined, "Traditional Chinese support was removed");
+  const keys = Object.keys(zh).sort();
+  assert.deepEqual(Object.keys(en).sort(), keys);
+  assert.deepEqual(Object.keys(ja).sort(), keys);
+  for (const file of ["locale/zh.json", "locale/en.json", "locale/ja.json"]) {
     assert.ok(existsSync(join(REPO_ROOT, file)), `${file} exists`);
   }
-  const zhJson = JSON.parse(readFileSync(join(REPO_ROOT, "locale/zh.json"), "utf8"));
-  const enJson = JSON.parse(readFileSync(join(REPO_ROOT, "locale/en.json"), "utf8"));
+  assert.ok(!existsSync(join(REPO_ROOT, "locale/zh-hant.json")), "no zh-hant metadata file");
+  assert.ok(!existsSync(join(REPO_ROOT, "docs/DETAIL.zh-hant.md")), "no zh-hant detail doc");
+  assert.ok(!existsSync(join(REPO_ROOT, "README.zh-TW.md")), "no Traditional Chinese README");
   const flatten = (value, prefix = "") => {
     const out = [];
     for (const [key, inner] of Object.entries(value)) {
@@ -240,7 +245,19 @@ test("zh/en key parity: embedded dictionaries and locale/*.json files", () => {
     }
     return out.sort();
   };
-  assert.deepEqual(flatten(zhJson), flatten(enJson));
+  const flat = {};
+  for (const [lang, file] of [["zh", "locale/zh.json"], ["en", "locale/en.json"], ["ja", "locale/ja.json"]]) {
+    flat[lang] = flatten(JSON.parse(readFileSync(join(REPO_ROOT, file), "utf8")));
+    assert.ok(flat[lang].includes("meta.title"), `${file} has meta.title`);
+    assert.ok(flat[lang].includes("meta.description"), `${file} has meta.description`);
+  }
+  assert.deepEqual(flat.en, flat.zh);
+  assert.deepEqual(flat.ja, flat.zh);
+  for (const [lang, dict] of [["ja", ja], ["en", en]]) {
+    assert.notEqual(dict["settings.group.backup"], zh["settings.group.backup"], `${lang} translates settings`);
+    assert.notEqual(dict["tab.settings"], zh["tab.settings"], `${lang} tab label is translated`);
+    assert.notEqual(dict["skip.LIVE"], zh["skip.LIVE"], `${lang} translates skip reasons`);
+  }
 });
 
 test("pure client-logic helpers: formatBytes/formatPct/formatTime/normalizeSettings/groupSessions/summarizeSkipped", () => {
@@ -274,6 +291,119 @@ test("pure client-logic helpers: formatBytes/formatPct/formatTime/normalizeSetti
   assert.equal(summary[1].reason, "TOO_RECENT");
   assert.equal(SKIP_REASON_LABELS.NO_MODEL, "未配置模型路由");
   assert.equal(LEVEL_LABELS[3], "L3 月桶·中摘要");
+});
+
+// ---------------------------------------------------------------------------
+// Localized render / tabs / filters
+// ---------------------------------------------------------------------------
+
+const translator = (dict) => (key) => dict[key] ?? key;
+
+test("three locales render translated tabs, cards and settings", () => {
+  const { zh, en, ja } = bundle.exports;
+  const enHtml = render(C.ArchiveCompressionView, { state: pageState(), t: translator(en) });
+  for (const label of ["Overview", "Compress", "Sessions", "Settings", "Archive storage", "Before compression"]) {
+    assert.ok(enHtml.includes(label), `en render includes ${label}`);
+  }
+  assert.ok(enHtml.includes("Enable archive compression"));
+  assert.ok(enHtml.includes("Backup &amp; privacy"));
+  const jaHtml = render(C.ArchiveCompressionView, { state: pageState(), t: translator(ja) });
+  for (const label of ["概要", "圧縮", "セッション", "設定", "アーカイブ使用量", "アーカイブ圧縮を有効にする"]) {
+    assert.ok(jaHtml.includes(label), `ja render includes ${label}`);
+  }
+  const zhHtml = render(C.ArchiveCompressionView, { state: pageState(), t: translator(zh) });
+  assert.ok(zhHtml.includes("归档占用"));
+  assert.ok(zhHtml.includes("启用归档压缩"));
+});
+
+test("tabs: four tabs with hidden panels; initialTab selects the requested panel", () => {
+  const html = render(C.ArchiveCompressionView, { state: pageState(), initialTab: "settings" });
+  assert.ok(html.includes('role="tablist"'));
+  for (const id of ["overview", "compress", "sessions", "settings"]) {
+    assert.ok(html.includes(`data-tab="${id}"`), `tab ${id}`);
+    assert.ok(html.includes(`id="ac-panel-${id}"`), `panel ${id}`);
+  }
+  const panel = (id) => (html.match(new RegExp(`<div[^>]*id="ac-panel-${id}"[^>]*>`)) ?? [""])[0];
+  assert.ok(!panel("settings").includes("hidden"), "selected panel is visible");
+  assert.ok(panel("overview").includes("hidden"), "other panels are hidden");
+  assert.ok(panel("compress").includes("hidden"));
+  assert.ok(panel("sessions").includes("hidden"));
+  assert.equal((html.match(/role="tab"/g) ?? []).length, 4);
+  const running = render(C.ArchiveCompressionView, {
+    state: pageState({
+      status: statusFixture({
+        job: {
+          id: "j1", trigger: "manual", state: "running", startedAt: NOW, finishedAt: null, items: [],
+          totals: { total: 3, completed: 1, failed: 0, skipped: 0 },
+        },
+      }),
+    }),
+    t: null,
+  });
+  assert.ok(running.includes('data-job-strip="running"'), "running job strip is visible across tabs");
+  assert.ok(running.includes("进度：1/3（失败 0，跳过 0）"));
+});
+
+test("DetailsBlock: filters, accordions and the per-bucket row cap", () => {
+  const sessions = Array.from({ length: 12 }, (_, index) =>
+    sessionRow({
+      sessionId: `sess-${String(index).padStart(8, "0")}`,
+      title: `会话 ${index}`,
+      lastProcessedAt: NOW,
+    }),
+  );
+  const html = render(C.DetailsBlock, {
+    status: statusFixture({ sessions }),
+    t: null,
+  });
+  assert.ok(html.includes('data-filter="search"'));
+  assert.ok(html.includes('data-filter="state"'));
+  assert.ok(html.includes('data-filter="level"'));
+  assert.ok(html.includes('data-filter="backup"'));
+  assert.ok(html.includes('data-action="expand-all"'));
+  assert.ok(html.includes('data-action="collapse-all"'));
+  assert.ok(html.includes("显示全部 12 条"));
+  assert.equal((html.match(/data-action="open-digest"/g) ?? []).length, 10, "only the first 10 rows render before Show all");
+  assert.ok(html.includes("显示 12 / 12 个会话"));
+  assert.ok(html.includes('data-action="toggle-project"'));
+  assert.ok(html.includes('data-action="toggle-bucket"'));
+  assert.ok(html.includes('data-details-count="true"'));
+});
+
+test("Banners and ErrorState localize controller keys while preserving raw Host messages", () => {
+  const { en } = bundle.exports;
+  const t = translator(en);
+  const notice = render(C.Banners, {
+    status: statusFixture(),
+    state: { phase: "ready", notice: "自动归档检查完成：新归档 2 个，跳过 1 个。", noticeKey: "notice.sweepComplete", noticeParams: { archived: 2, skipped: 1 } },
+    t,
+  });
+  assert.ok(notice.includes("Auto-archive check finished: 2 newly archived, 1 skipped."));
+  const rawNotice = render(C.Banners, {
+    status: statusFixture(),
+    state: { phase: "ready", notice: "Host 原始消息" },
+    t,
+  });
+  assert.ok(rawNotice.includes("Host 原始消息"), "unknown notices keep the Host text");
+  const error = render(C.ErrorState, {
+    state: { phase: "error", error: "无法读取归档压缩状态", errorKey: "error.statusFailed" },
+    t,
+  });
+  assert.ok(error.includes("Failed to read archive compression status"));
+});
+
+test("DigestModal renders localized input disclosure and AI usage", () => {
+  const { en } = bundle.exports;
+  const html = render(C.DigestModal, {
+    detail: detailFixture({
+      inputMeta: { source: "log", extractedChars: 1000, sentChars: 700, truncated: true, chunks: 1 },
+      usage: { calls: 2, inputTokens: 100, cacheReadTokens: 20, cacheWriteTokens: 0, outputTokens: 40, reasoningTokens: 7, totalTokens: 160 },
+    }),
+    t: translator(en),
+  });
+  assert.ok(html.includes("Digest input: current session log · 1000 characters extracted · 700 characters sent · truncated · 1 chunks"));
+  assert.ok(html.includes("AI usage (2 calls reported): input 100 (cache read 20) · output 40 (reasoning 7) · total 160 tokens"));
+  assert.ok(html.includes("Force regenerate AI digest"), "level 3 detail shows the localized regenerate button");
 });
 
 // ---------------------------------------------------------------------------

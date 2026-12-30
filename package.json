@@ -1,6 +1,6 @@
 {
   "name": "dsh-archive-compression",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "Compress archived DeepSeek Harness sessions by project and time bucket with AI digests.",
   "type": "module",
   "license": "Apache-2.0",
@@ -24,7 +24,8 @@
     "cordis.patch.yml",
     "README.md",
     "LICENSE",
-    "NOTICE"
+    "NOTICE",
+    "docs"
   ],
   "engines": {
     "node": "^22.19.0 || >=24.0.0",

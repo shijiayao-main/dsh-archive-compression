@@ -1,6 +1,7 @@
 {
   "meta": {
     "title": "Archive compression",
-    "description": "Compress archived sessions by project and time bucket with lossless repacking and AI digests, plus automatic archiving."
+    "description": "Compress archived sessions by project and time bucket with lossless repacking and AI digests, plus automatic archiving.",
+    "detail": "docs/DETAIL.md"
   }
 }
